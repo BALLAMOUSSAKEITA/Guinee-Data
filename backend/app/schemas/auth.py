@@ -2,7 +2,6 @@ import re
 
 from pydantic import BaseModel, EmailStr, field_validator
 
-
 PASSWORD_PATTERN = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$")
 
 
