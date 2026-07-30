@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+:root {
+  --graphite: #202020;
+  --canvas-white: #ffffff;
+  --ash: #efefef;
+  --steel: #4d4d4d;
+  --slate: #828282;
+  --mist: #e8e8e8;
+  --ember: #ff682c;
+  --brass: #816729;
+}
+
+@theme inline {
+  --color-graphite: var(--graphite);
+  --color-canvas: var(--canvas-white);
+  --color-ash: var(--ash);
+  --color-steel: var(--steel);
+  --color-slate: var(--slate);
+  --color-mist: var(--mist);
+  --color-ember: var(--ember);
+  --color-brass: var(--brass);
+
+  --font-display: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+
+  --radius-card: 6px 0 0 0;
+  --radius-pill: 200px;
+}
+
+body {
+  background: var(--canvas-white);
+  color: var(--graphite);
+  font-family: var(--font-body);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.card-asymmetric {
+  border-radius: var(--radius-card);
+}
+
+.nav-pill {
+  border-radius: var(--radius-pill);
+}
