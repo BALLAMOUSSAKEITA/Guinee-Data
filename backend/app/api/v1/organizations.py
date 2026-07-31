@@ -17,7 +17,9 @@ from app.schemas.organization import (
     OrganizationResponse,
     OrganizationUpdate,
 )
+from app.schemas.stats import OrgStatsResponse
 from app.services import organization_service as org_service
+from app.services import stats_service
 from app.services.storage_service import upload_file
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
@@ -64,6 +66,16 @@ async def get_organization(
 ) -> OrganizationResponse:
     org = await org_service.get_public_organization(db, slug)
     return org_service.serialize_org(org)
+
+
+@router.get("/{slug}/stats", response_model=OrgStatsResponse)
+async def get_organization_stats(
+    slug: str,
+    user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> OrgStatsResponse:
+    data = await stats_service.get_org_stats(db, slug, user, _is_platform_admin(user))
+    return OrgStatsResponse(**data)
 
 
 @router.patch("/{org_id}", response_model=OrganizationResponse)

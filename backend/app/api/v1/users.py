@@ -1,10 +1,13 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import CurrentUser
 from app.database import get_db
+from app.schemas.stats import UserContributionsResponse
 from app.schemas.user import PasswordChangeRequest, ProfileUpdateRequest, UserResponse
-from app.services import user_service
+from app.services import stats_service, user_service
 
 router = APIRouter()
 
@@ -12,6 +15,15 @@ router = APIRouter()
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: CurrentUser) -> UserResponse:
     return await user_service.get_profile(current_user)
+
+
+@router.get("/me/contributions", response_model=UserContributionsResponse)
+async def get_my_contributions(
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> UserContributionsResponse:
+    data = await stats_service.get_user_contributions(db, current_user)
+    return UserContributionsResponse(**data)
 
 
 @router.patch("/me", response_model=UserResponse)

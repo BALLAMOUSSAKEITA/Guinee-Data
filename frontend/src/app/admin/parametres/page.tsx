@@ -1,4 +1,5 @@
 import { AdminSettingsForm } from "@/components/admin/AdminSettingsForm";
+import { AdminStatsExportPanel } from "@/components/admin/AdminStatsExportPanel";
 
 async function getSettings() {
   const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -18,5 +19,10 @@ export const metadata = { title: "Administration — Paramètres" };
 
 export default async function AdminParametresPage() {
   const settings = await getSettings();
-  return <AdminSettingsForm initial={settings} />;
+  return (
+    <div>
+      <AdminSettingsForm initial={settings} />
+      <AdminStatsExportPanel />
+    </div>
+  );
 }

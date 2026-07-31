@@ -15,6 +15,20 @@ async function fetchStats(): Promise<CatalogStats> {
   return response.json();
 }
 
+async function fetchPlatformSettings(): Promise<{ platform_name: string; welcome_text: string }> {
+  const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  const response = await fetch(`${base}/admin/settings`, { next: { revalidate: 300 } });
+  if (!response.ok) {
+    return {
+      platform_name: "Data Guinée",
+      welcome_text:
+        "Découvrez, téléchargez et réutilisez les données produites par les administrations guinéennes. Transparence, innovation et développement.",
+    };
+  }
+  const data = await response.json();
+  return { platform_name: data.platform_name, welcome_text: data.welcome_text };
+}
+
 async function fetchLatest(): Promise<DatasetList> {
   const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
   const response = await fetch(`${base}/catalog/datasets?page_size=4&sort=updated_at`, { cache: "no-store" });
@@ -30,7 +44,12 @@ async function fetchFacets(): Promise<CatalogFacets> {
 }
 
 export default async function HomePage() {
-  const [stats, latest, facets] = await Promise.all([fetchStats(), fetchLatest(), fetchFacets()]);
+  const [stats, latest, facets, platform] = await Promise.all([
+    fetchStats(),
+    fetchLatest(),
+    fetchFacets(),
+    fetchPlatformSettings(),
+  ]);
   const topThemes = facets.themes.filter((t) => t.count > 0).slice(0, 6);
 
   return (
@@ -39,12 +58,17 @@ export default async function HomePage() {
         <div className="mx-auto max-w-4xl">
           <Badge variant="ember" className="mb-6">République de Guinée</Badge>
           <h1 className="font-display text-4xl leading-tight text-graphite sm:text-5xl lg:text-6xl">
-            La plateforme des{" "}
-            <span className="text-ember">données publiques</span>
+            {platform.platform_name === "Data Guinée" ? (
+              <>
+                La plateforme des{" "}
+                <span className="text-ember">données publiques</span>
+              </>
+            ) : (
+              <span className="text-ember">{platform.platform_name}</span>
+            )}
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-steel">
-            Découvrez, téléchargez et réutilisez les données produites par les
-            administrations guinéennes. Transparence, innovation et développement.
+            {platform.welcome_text}
           </p>
           <div className="mt-10 flex max-w-xl flex-col gap-3 sm:flex-row">
             <Suspense fallback={null}>
@@ -71,6 +95,11 @@ export default async function HomePage() {
             </Card>
           ))}
         </div>
+        <p className="mx-auto mt-6 max-w-7xl text-center">
+          <Link href="/statistiques" className="text-sm text-ember hover:underline">
+            Voir toutes les statistiques →
+          </Link>
+        </p>
       </section>
 
       <section className="px-4 py-16 sm:px-6 lg:px-8">

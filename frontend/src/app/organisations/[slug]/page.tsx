@@ -82,6 +82,9 @@ export default async function OrganisationDetailPage({
             <Link href={`/organisations/${org.slug}/membres`}>
               <Button variant="outline">Gérer les membres</Button>
             </Link>
+            <Link href={`/organisations/${org.slug}/statistiques`}>
+              <Button variant="outline">Statistiques</Button>
+            </Link>
           </>
         )}
       </div>

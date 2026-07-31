@@ -1,0 +1,11 @@
+FROM postgres:16-alpine
+
+RUN apk add --no-cache bash curl \
+  && curl -fsSL https://dl.min.io/client/mc/release/linux-amd64/mc -o /usr/local/bin/mc \
+  && chmod +x /usr/local/bin/mc
+
+COPY scripts/backup.sh scripts/restore.sh /scripts/
+RUN chmod +x /scripts/*.sh
+
+WORKDIR /backups
+ENTRYPOINT ["/scripts/backup.sh"]
