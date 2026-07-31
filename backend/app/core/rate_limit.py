@@ -33,6 +33,7 @@ class InMemoryRateLimiter:
 
 
 _login_limiter = InMemoryRateLimiter()
+_comment_limiter = InMemoryRateLimiter()
 
 
 def _client_ip(request: Request) -> str:
@@ -64,3 +65,13 @@ def check_login_rate_limit(request: Request) -> None:
 
 def reset_login_rate_limit(request: Request) -> None:
     _login_limiter.reset(f"login:{_client_ip(request)}")
+
+
+def check_comment_rate_limit(user_id: str) -> None:
+    key = f"comment:{user_id}"
+    allowed = _comment_limiter.is_allowed(key, limit=10, window_seconds=3600)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Limite de commentaires atteinte (10/heure). Réessayez plus tard.",
+        )

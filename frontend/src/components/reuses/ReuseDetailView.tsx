@@ -1,10 +1,24 @@
+"use client";
+
 import Link from "next/link";
 import { Reuse, authorName, reuseTypeLabel } from "@/lib/reuses";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { CommentsSection } from "@/components/community/CommentsSection";
+import { ReportModal } from "@/components/community/ReportModal";
+import { AuthUser } from "@/lib/auth";
+import { CommentList } from "@/lib/community";
 
-export function ReuseDetailView({ reuse }: { reuse: Reuse }) {
+export function ReuseDetailView({
+  reuse,
+  user = null,
+  initialComments,
+}: {
+  reuse: Reuse;
+  user?: AuthUser | null;
+  initialComments?: CommentList;
+}) {
   return (
     <div>
       <nav className="mb-6 text-sm text-steel">
@@ -25,8 +39,9 @@ export function ReuseDetailView({ reuse }: { reuse: Reuse }) {
       )}
 
       <h1 className="font-display text-4xl text-graphite">{reuse.title}</h1>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-4">
         <Badge variant="ember">{reuseTypeLabel(reuse.reuse_type)}</Badge>
+        <ReportModal targetType="reuse" targetId={reuse.id} />
       </div>
 
       <p className="mt-4 text-steel">
@@ -41,11 +56,7 @@ export function ReuseDetailView({ reuse }: { reuse: Reuse }) {
       </Card>
 
       <div className="mt-8">
-        <a
-          href={reuse.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <a href={reuse.url} target="_blank" rel="noopener noreferrer">
           <Button size="lg">Accéder à l&apos;application →</Button>
         </a>
       </div>
@@ -64,6 +75,16 @@ export function ReuseDetailView({ reuse }: { reuse: Reuse }) {
           </ul>
         </Card>
       )}
+
+      <div className="mt-10 border-t border-mist pt-10">
+        <CardTitle className="mb-4">Commentaires</CardTitle>
+        <CommentsSection
+          targetType="reuse"
+          slug={reuse.slug}
+          user={user}
+          initialData={initialComments}
+        />
+      </div>
     </div>
   );
 }
