@@ -23,7 +23,9 @@ from app.schemas.dataset import (
     ThemeResponse,
 )
 from app.schemas.resource import PreviewTableResponse
+from app.schemas.reuse import ReuseResponse
 from app.services import dataset_service as ds_service
+from app.services import reuse_service
 from app.services import resource_service as res_service
 
 router = APIRouter(prefix="/datasets", tags=["datasets"])
@@ -110,6 +112,15 @@ async def get_dataset_audit(
     is_admin = _is_platform_admin(user)
     dataset = await ds_service.get_dataset(db, slug, user, is_admin)
     return await producer_service.get_dataset_audit(db, dataset.id)
+
+
+@router.get("/{slug}/reuses", response_model=list[ReuseResponse])
+async def get_dataset_reuses(
+    slug: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[ReuseResponse]:
+    items = await reuse_service.list_dataset_reuses(db, slug)
+    return [ReuseResponse(**reuse_service.serialize_reuse(r)) for r in items]
 
 
 @router.post("/{slug}/view")

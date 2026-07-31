@@ -154,6 +154,9 @@ class Dataset(Base):
     resources: Mapped[list["Resource"]] = relationship(
         back_populates="dataset", cascade="all, delete-orphan"
     )
+    reuses: Mapped[list["Reuse"]] = relationship(
+        secondary="reuse_datasets", back_populates="datasets"
+    )
 
 
 class DatasetTheme(Base):
@@ -238,6 +241,42 @@ class PlatformSetting(Base):
     value: Mapped[dict] = mapped_column(JSONB, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class Reuse(Base):
+    __tablename__ = "reuses"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    slug: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    url: Mapped[str] = mapped_column(String(1000), nullable=False)
+    image_url: Mapped[str | None] = mapped_column(String(1000))
+    reuse_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    author: Mapped["User"] = relationship()
+    datasets: Mapped[list["Dataset"]] = relationship(
+        secondary="reuse_datasets", back_populates="reuses"
+    )
+
+
+class ReuseDataset(Base):
+    __tablename__ = "reuse_datasets"
+
+    reuse_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("reuses.id", ondelete="CASCADE"), primary_key=True
+    )
+    dataset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("datasets.id", ondelete="CASCADE"), primary_key=True
     )
 
 

@@ -6,10 +6,11 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.api.v1 import auth, catalog, datasets, health, organizations, producer, stats, users
+from app.api.v1 import auth, catalog, datasets, health, organizations, producer, reuses, stats, users
 from app.api.v1.admin import catalog as admin_catalog
 from app.api.v1.admin import datasets as admin_datasets
 from app.api.v1.admin import organizations as admin_organizations
+from app.api.v1.admin import reuses as admin_reuses
 from app.api.v1.admin import stats as admin_stats
 from app.api.v1.admin import users as admin_users
 from app.config import settings
@@ -58,12 +59,14 @@ app.include_router(datasets.router)
 app.include_router(datasets.meta_router)
 app.include_router(catalog.router)
 app.include_router(stats.router)
+app.include_router(reuses.router)
 app.include_router(producer.router)
 app.include_router(admin_users.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_organizations.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_datasets.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_catalog.catalog_router, prefix="/admin", tags=["admin"])
 app.include_router(admin_stats.router, prefix="/admin", tags=["admin"])
+app.include_router(admin_reuses.router, prefix="/admin", tags=["admin"])
 
 
 @app.get("/", tags=["root"])

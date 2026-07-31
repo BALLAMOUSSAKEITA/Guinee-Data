@@ -24,6 +24,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <a href="/admin/validation" className="text-steel hover:text-ember">
             Validation
           </a>
+          <a href="/admin/reutilisations" className="text-steel hover:text-ember">
+            Réutilisations
+          </a>
           <a href="/admin/thematiques" className="text-steel hover:text-ember">
             Thématiques
           </a>

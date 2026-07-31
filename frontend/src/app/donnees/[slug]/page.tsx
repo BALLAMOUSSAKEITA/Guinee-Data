@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { DatasetDetail } from "@/components/catalog/DatasetDetail";
 import { Dataset } from "@/lib/datasets";
+import { Reuse } from "@/lib/reuses";
 
 async function getPublishedDataset(slug: string): Promise<Dataset | null> {
   const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -38,18 +39,25 @@ export async function generateMetadata({
   };
 }
 
+async function getDatasetReuses(slug: string): Promise<Reuse[]> {
+  const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  const response = await fetch(`${base}/datasets/${slug}/reuses`, { cache: "no-store" });
+  if (!response.ok) return [];
+  return response.json();
+}
+
 export default async function DatasetDetailPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const dataset = await getPublishedDataset(slug);
+  const [dataset, reuses] = await Promise.all([getPublishedDataset(slug), getDatasetReuses(slug)]);
   if (!dataset) notFound();
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-      <DatasetDetail dataset={dataset} />
+      <DatasetDetail dataset={dataset} reuses={reuses} />
     </div>
   );
 }

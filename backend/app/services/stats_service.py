@@ -5,10 +5,11 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Dataset, DatasetAudit, DownloadEvent, Organization, OrganizationMember, User
+from app.models import Dataset, DatasetAudit, DownloadEvent, Organization, OrganizationMember, Reuse, User
 from app.schemas.dataset import DatasetStatus
 from app.schemas.organization import OrgMemberRole
 from app.services import catalog_service
+from app.services import reuse_service
 
 _CACHE: dict[str, tuple[float, dict]] = {}
 CACHE_TTL = 300
@@ -36,6 +37,7 @@ async def get_global_stats(db: AsyncSession) -> dict:
         return cached[1]
 
     base = await catalog_service.get_catalog_stats(db)
+    reuses_count = await reuse_service.count_published_reuses(db)
     estimated_visitors = max(0, int(base["views"] / 3)) if base["views"] else 0
 
     pub_result = await db.execute(
@@ -80,7 +82,7 @@ async def get_global_stats(db: AsyncSession) -> dict:
         "kpis": {
             "datasets": base["datasets"],
             "organizations": base["organizations"],
-            "reuses": 0,
+            "reuses": reuses_count,
             "downloads": base["downloads"],
             "views": base["views"],
             "estimated_visitors": estimated_visitors,
@@ -267,9 +269,16 @@ async def get_user_contributions(db: AsyncSession, user: User) -> dict:
         for audit, title, slug in audit_result.all()
     ]
 
+    reuses_count = int(
+        await db.scalar(
+            select(func.count(Reuse.id)).where(Reuse.author_id == user.id)
+        )
+        or 0
+    )
+
     return {
         "datasets": datasets,
-        "reuses_count": 0,
+        "reuses_count": reuses_count,
         "recent_activity": recent_activity,
     }
 
@@ -310,7 +319,7 @@ async def export_stats_csv(db: AsyncSession, period: str) -> str:
     writer.writerow(["Téléchargements (période)", downloads_in_period])
     writer.writerow(["Consultations (total)", global_stats["kpis"]["views"]])
     writer.writerow(["Visiteurs estimés", global_stats["kpis"]["estimated_visitors"]])
-    writer.writerow(["Réutilisations", 0])
+    writer.writerow(["Réutilisations", global_stats["kpis"]["reuses"]])
     writer.writerow([])
     writer.writerow(["Top jeux — titre", "slug", "téléchargements", "vues"])
     for ds in global_stats["top_datasets"]:

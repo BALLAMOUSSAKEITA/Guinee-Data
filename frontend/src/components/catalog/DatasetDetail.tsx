@@ -2,22 +2,25 @@
 
 import { useState } from "react";
 import { Dataset } from "@/lib/datasets";
+import { Reuse } from "@/lib/reuses";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
 import { ResourceTable } from "@/components/catalog/ResourceTable";
 import { ViewTracker } from "@/components/catalog/ViewTracker";
+import { DatasetReusesSection } from "@/components/reuses/DatasetReusesSection";
 import { UPDATE_FREQUENCIES } from "@/lib/datasets";
 import Link from "next/link";
 
 interface DatasetDetailProps {
   dataset: Dataset;
+  reuses?: Reuse[];
 }
 
 function freqLabel(value: string | null): string {
   return UPDATE_FREQUENCIES.find((f) => f.value === value)?.label ?? value ?? "—";
 }
 
-export function DatasetDetail({ dataset }: DatasetDetailProps) {
+export function DatasetDetail({ dataset, reuses = [] }: DatasetDetailProps) {
   const [tab, setTab] = useState<"resources" | "schema" | "dictionary">("resources");
   const schema = dataset.schema as { columns?: { name: string; type: string }[] } | null;
   const dictionary = (dataset.data_dictionary ?? []) as {
@@ -132,6 +135,8 @@ export function DatasetDetail({ dataset }: DatasetDetailProps) {
           )
         )}
       </div>
+
+      <DatasetReusesSection reuses={reuses} />
     </div>
   );
 }
