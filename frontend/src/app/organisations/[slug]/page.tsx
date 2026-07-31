@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Organization, orgTypeLabel } from "@/lib/organizations";
+import { getCurrentUser } from "@/lib/api-server";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
@@ -25,6 +26,7 @@ export default async function OrganisationDetailPage({
   const { slug } = await params;
   const org = await getOrganization(slug);
   if (!org) notFound();
+  const user = await getCurrentUser();
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
@@ -71,10 +73,17 @@ export default async function OrganisationDetailPage({
         </CardDescription>
       </Card>
 
-      <div className="mt-8">
-        <Link href={`/organisations/${org.slug}/membres`}>
-          <Button variant="outline">Gérer les membres</Button>
-        </Link>
+      <div className="mt-8 flex flex-wrap gap-3">
+        {user && (
+          <>
+            <Link href={`/organisations/${org.slug}/modifier`}>
+              <Button variant="outline">Modifier</Button>
+            </Link>
+            <Link href={`/organisations/${org.slug}/membres`}>
+              <Button variant="outline">Gérer les membres</Button>
+            </Link>
+          </>
+        )}
       </div>
     </div>
   );

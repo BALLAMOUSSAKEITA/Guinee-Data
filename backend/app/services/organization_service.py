@@ -272,6 +272,24 @@ async def remove_member(
     await db.commit()
 
 
+async def ensure_can_manage_members(
+    db: AsyncSession,
+    org_id: uuid.UUID,
+    user: User,
+    is_platform_admin: bool,
+) -> None:
+    org = await _get_org_by_id(db, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="Organisation introuvable")
+
+    if is_platform_admin:
+        return
+
+    role = await _user_org_role(db, user.id, org_id)
+    if role != OrgMemberRole.ORG_ADMIN.value:
+        raise HTTPException(status_code=403, detail="Permissions insuffisantes")
+
+
 async def list_members(
     db: AsyncSession, org_id: uuid.UUID
 ) -> list[tuple[OrganizationMember, User]]:

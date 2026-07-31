@@ -112,8 +112,12 @@ async def suspend_organization(
 @router.get("/{org_id}/members", response_model=list[MemberResponse])
 async def list_members(
     org_id: uuid.UUID,
+    user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> list[MemberResponse]:
+    await org_service.ensure_can_manage_members(
+        db, org_id, user, _is_platform_admin(user)
+    )
     rows = await org_service.list_members(db, org_id)
     return [
         MemberResponse(

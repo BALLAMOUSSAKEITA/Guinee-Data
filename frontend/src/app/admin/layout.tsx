@@ -9,11 +9,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="border-b border-mist bg-ash">
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <p className="text-sm text-steel">
           Administration — connecté en tant que{" "}
           <span className="text-graphite">{user.email}</span>
         </p>
+        <nav className="flex gap-4 text-sm">
+          <a href="/admin/utilisateurs" className="text-steel hover:text-ember">
+            Utilisateurs
+          </a>
+          <a href="/admin/organisations" className="text-steel hover:text-ember">
+            Organisations
+          </a>
+        </nav>
       </div>
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">{children}</div>
     </div>
