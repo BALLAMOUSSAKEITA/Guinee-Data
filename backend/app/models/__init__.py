@@ -147,6 +147,8 @@ class Dataset(Base):
     bbox_max_lon: Mapped[float | None] = mapped_column(nullable=True)
     bbox_max_lat: Mapped[float | None] = mapped_column(nullable=True)
     scheduled_publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    quality_score: Mapped[int | None] = mapped_column(nullable=True)
+    quality_details: Mapped[dict | None] = mapped_column(JSONB)
     search_vector: Mapped[str | None] = mapped_column(TSVECTOR)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
@@ -488,6 +490,26 @@ class ReuseLike(Base):
         ForeignKey("reuses.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class NewsArticle(Base):
+    __tablename__ = "news_articles"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    slug: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    excerpt: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    article_type: Mapped[str] = mapped_column(String(30), default="news")
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
+    author_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    author: Mapped["User | None"] = relationship()
 
 
 class RefreshToken(Base):

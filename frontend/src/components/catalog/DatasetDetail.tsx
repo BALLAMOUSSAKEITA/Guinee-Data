@@ -61,6 +61,11 @@ export function DatasetDetail({ dataset, reuses = [], user = null, initialCommen
             <Badge key={t} variant="ember">{t}</Badge>
           ))}
           {dataset.license_name && <Badge variant="outline">{dataset.license_name}</Badge>}
+          {dataset.quality_badge && (
+            <Badge variant="ember" title={`Score qualité : ${dataset.quality_score ?? "—"}/100`}>
+              ★ Données de qualité
+            </Badge>
+          )}
         </div>
         <SubscribeButton targetType="dataset" targetId={dataset.id} loggedIn={Boolean(user)} />
         <ReportModal targetType="dataset" targetId={dataset.id} />

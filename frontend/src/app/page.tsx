@@ -131,13 +131,26 @@ export default async function HomePage() {
               {topThemes.map((t) => (
                 <Link
                   key={t.slug}
-                  href={`/donnees/thematiques/${t.slug}`}
+                  href={
+                    t.slug === "sante"
+                      ? "/sante"
+                      : t.slug === "education"
+                        ? "/education"
+                        : t.slug === "economie"
+                          ? "/economie"
+                          : `/donnees/thematiques/${t.slug}`
+                  }
                   className="border border-mist bg-canvas px-4 py-2 text-sm text-graphite hover:border-ember"
                 >
                   {t.name} <span className="text-steel">({t.count})</span>
                 </Link>
               ))}
             </div>
+            <p className="mt-6 text-center">
+              <Link href="/actualites" className="text-sm text-ember hover:underline">
+                Lire les actualités open data →
+              </Link>
+            </p>
           </div>
         </section>
       )}

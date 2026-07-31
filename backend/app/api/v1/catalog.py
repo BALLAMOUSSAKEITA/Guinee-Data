@@ -55,9 +55,17 @@ async def catalog_geo_datasets(
 async def catalog_facets(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> CatalogFacetsResponse:
+    from app.services.cache_service import cache_get, cache_set
+
+    cached = cache_get("catalog:facets")
+    if cached is not None:
+        return CatalogFacetsResponse(**cached)
+
     themes = await catalog_service.get_theme_facets(db)
     formats = await catalog_service.get_format_facets(db)
-    return CatalogFacetsResponse(themes=themes, formats=formats)
+    data = {"themes": themes, "formats": formats}
+    cache_set("catalog:facets", data)
+    return CatalogFacetsResponse(**data)
 
 
 @router.get("/stats", response_model=CatalogStatsResponse)

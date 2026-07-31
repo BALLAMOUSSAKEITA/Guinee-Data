@@ -13,6 +13,7 @@ from app.models import Dataset, License, Organization, OrganizationMember, Resou
 from app.schemas.dataset import DatasetCreate, DatasetResponse, DatasetStatus, DatasetUpdate, ResourceResponse
 from app.schemas.organization import OrgMemberRole
 from app.services.storage_service import upload_file
+from app.services.quality_service import validate_upload_content
 from app.utils.csv_schema import csv_to_data_dictionary, detect_csv_schema
 from app.utils.slug import unique_slug
 
@@ -101,6 +102,8 @@ def serialize_dataset(dataset: Dataset) -> DatasetResponse:
         submitted_at=dataset.submitted_at,
         view_count=dataset.view_count,
         download_count=dataset.download_count,
+        quality_score=dataset.quality_score,
+        quality_badge=dataset.quality_score is not None and dataset.quality_score >= 80,
         bbox=_dataset_bbox(dataset),
         scheduled_publish_at=dataset.scheduled_publish_at,
         resource_formats=sorted({r.format for r in dataset.resources}),
@@ -108,6 +111,14 @@ def serialize_dataset(dataset: Dataset) -> DatasetResponse:
         created_at=dataset.created_at,
         updated_at=dataset.updated_at,
     )
+
+
+async def _refresh_quality(db: AsyncSession, dataset: Dataset) -> None:
+    from app.services.quality_service import compute_quality_score
+
+    score, details = compute_quality_score(dataset)
+    dataset.quality_score = score
+    dataset.quality_details = details
 
 
 async def _get_dataset_by_slug(db: AsyncSession, slug: str) -> Dataset | None:
@@ -334,9 +345,14 @@ async def update_dataset(
 
     await log_audit(db, dataset.id, user.id, "updated", "Métadonnées modifiées")
     await update_search_vector(db, dataset.id)
+    await _refresh_quality(db, dataset)
     await db.commit()
     loaded = await _get_dataset_by_slug(db, slug)
     assert loaded is not None
+
+    from app.services.cache_service import invalidate_catalog_cache
+
+    invalidate_catalog_cache()
 
     if loaded.status == DatasetStatus.PUBLISHED.value and background_tasks is not None:
         from app.services.webhook_service import dispatch_dataset_updated
@@ -397,6 +413,10 @@ async def add_file_resource(
         )
 
     fmt = _detect_format(filename, content_type)
+    validation_errors = validate_upload_content(content, fmt)
+    if validation_errors:
+        raise HTTPException(status_code=400, detail="; ".join(validation_errors))
+
     url, checksum = await upload_file(content, filename, content_type or "application/octet-stream")
 
     resource = Resource(
@@ -440,8 +460,13 @@ async def add_file_resource(
             merged = merge_bbox(existing_tuple, new_bbox)
             dataset.bbox_min_lon, dataset.bbox_min_lat, dataset.bbox_max_lon, dataset.bbox_max_lat = merged
 
+    await _refresh_quality(db, dataset)
     await db.commit()
     await db.refresh(resource)
+
+    from app.services.cache_service import invalidate_catalog_cache
+
+    invalidate_catalog_cache()
     return resource
 
 
@@ -469,6 +494,10 @@ async def add_resource_version(
         raise HTTPException(status_code=400, detail=f"Fichier trop volumineux (max {settings.max_resource_size_mb} Mo)")
 
     fmt = _detect_format(filename, content_type)
+    validation_errors = validate_upload_content(content, fmt)
+    if validation_errors:
+        raise HTTPException(status_code=400, detail="; ".join(validation_errors))
+
     url, checksum = await upload_file(content, filename, content_type or "application/octet-stream")
 
     last_version = await db.scalar(
@@ -508,8 +537,13 @@ async def add_resource_version(
             merged = merge_bbox(existing_tuple, new_bbox)
             dataset.bbox_min_lon, dataset.bbox_min_lat, dataset.bbox_max_lon, dataset.bbox_max_lat = merged
 
+    await _refresh_quality(db, dataset)
     await db.commit()
     await db.refresh(version)
+
+    from app.services.cache_service import invalidate_catalog_cache
+
+    invalidate_catalog_cache()
 
     if dataset.status == DatasetStatus.PUBLISHED.value:
         from app.services.notification_service import notify_dataset_updated
@@ -572,7 +606,12 @@ async def approve_dataset(
         resource_id=dataset.id,
         details={"slug": dataset.slug, "title": dataset.title},
     )
+    await _refresh_quality(db, dataset)
     await db.commit()
+
+    from app.services.cache_service import invalidate_catalog_cache
+
+    invalidate_catalog_cache()
 
     from app.services.notification_service import (
         notify_dataset_approved,

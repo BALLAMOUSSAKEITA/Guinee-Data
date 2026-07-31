@@ -64,6 +64,8 @@ export interface Dataset {
   schema?: { columns?: { name: string; type: string }[] } | null;
   data_dictionary?: { field: string; description: string; type: string; example: string }[] | null;
   resources: Resource[];
+  quality_score?: number | null;
+  quality_badge?: boolean;
   bbox?: number[] | null;
   scheduled_publish_at?: string | null;
   created_at: string;

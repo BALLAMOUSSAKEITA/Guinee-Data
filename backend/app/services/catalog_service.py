@@ -164,6 +164,12 @@ async def get_format_facets(db: AsyncSession) -> list[dict]:
 
 
 async def get_catalog_stats(db: AsyncSession) -> dict:
+    from app.services.cache_service import cache_get, cache_set
+
+    cached = cache_get("catalog:stats")
+    if cached is not None:
+        return cached
+
     datasets = await db.scalar(
         select(func.count(Dataset.id)).where(Dataset.status == DatasetStatus.PUBLISHED.value)
     )
@@ -180,12 +186,14 @@ async def get_catalog_stats(db: AsyncSession) -> dict:
             Dataset.status == DatasetStatus.PUBLISHED.value
         )
     )
-    return {
+    data = {
         "datasets": int(datasets or 0),
         "organizations": int(orgs or 0),
         "downloads": int(downloads or 0),
         "views": int(views or 0),
     }
+    cache_set("catalog:stats", data)
+    return data
 
 
 async def get_geo_datasets(db: AsyncSession) -> list[dict]:

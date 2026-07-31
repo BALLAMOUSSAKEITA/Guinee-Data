@@ -17,6 +17,9 @@ export function DatasetCard({ dataset }: DatasetCardProps) {
           {dataset.description}
         </CardDescription>
         <div className="mt-4 flex flex-wrap gap-2">
+          {dataset.quality_badge && (
+            <Badge variant="ember" title="Score qualité ≥ 80">★ Qualité</Badge>
+          )}
           {dataset.theme_names.slice(0, 2).map((t) => (
             <Badge key={t} variant="ember">{t}</Badge>
           ))}

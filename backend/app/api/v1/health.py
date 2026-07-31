@@ -19,8 +19,22 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> HealthResponse:
     except Exception:
         services["database"] = "error"
 
+    from app.core.api_rate_limit import _get_redis
+
+    client = _get_redis()
+    if client is not None:
+        try:
+            client.ping()
+            services["redis"] = "ok"
+        except Exception:
+            services["redis"] = "error"
+    else:
+        services["redis"] = "unavailable"
+
+    status = "ok" if services.get("database") == "ok" and services.get("api") == "ok" else "degraded"
+
     return HealthResponse(
-        status="ok" if all(v == "ok" for v in services.values()) else "degraded",
+        status=status,
         version=settings.app_version,
         services=services,
     )

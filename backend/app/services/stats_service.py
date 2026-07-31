@@ -31,6 +31,12 @@ def _period_start(period: str) -> datetime:
 
 
 async def get_global_stats(db: AsyncSession) -> dict:
+    from app.services.cache_service import cache_get, cache_set
+
+    redis_cached = cache_get("stats:global")
+    if redis_cached is not None:
+        return redis_cached
+
     now = time.time()
     cached = _CACHE.get("global")
     if cached and now - cached[0] < CACHE_TTL:
@@ -91,6 +97,7 @@ async def get_global_stats(db: AsyncSession) -> dict:
         "top_datasets": top_datasets,
         "themes_distribution": themes_distribution,
     }
+    cache_set("stats:global", data)
     _CACHE["global"] = (now, data)
     return data
 

@@ -2,6 +2,26 @@
 
 Toutes les modifications breaking de l'API publique sont documentées ici.
 
+## v1.4.0 (Sprint 18 — Maturité continue)
+
+### Ajouts
+
+- **Cache Redis** : stats catalogue, facets et stats globales (TTL 5 min, invalidation à la publication)
+- **Score qualité** : `quality_score` (0-100) et badge « Données de qualité » (≥ 80) sur les jeux
+- **Validation upload** : CSV (en-têtes + lignes) et JSON valide à l'upload
+- **Rapport obsolescence** : `GET /producteur/stale-datasets` — jeux non MAJ depuis > 1 an
+- **Actualités** : `GET /news`, `GET /news/{slug}` — blog et success stories
+- **Admin actualités** : CRUD `/admin/news`
+- **Observabilité** : `GET /metrics` (format Prometheus), health enrichi avec statut Redis
+- **Sous-portails** frontend : `/sante`, `/education`, `/economie`
+
+### Notes
+
+- Sprint 18 = cadre d'amélioration continue (Phase 4)
+- Prochains cycles : i18n, SSO, SDK JS, Elasticsearch si > 10k jeux
+
+---
+
 ## v1.3.0 (Sprint 17)
 
 ### Ajouts

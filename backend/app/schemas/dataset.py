@@ -149,6 +149,8 @@ class DatasetResponse(BaseModel):
     submitted_at: datetime | None = None
     view_count: int = 0
     download_count: int = 0
+    quality_score: int | None = None
+    quality_badge: bool = False
     bbox: list[float] | None = None
     scheduled_publish_at: datetime | None = None
     resource_formats: list[str] = []

@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/donnees", label: "Données" },
+  { href: "/actualites", label: "Actualités" },
   { href: "/organisations", label: "Organisations" },
   { href: "/reutilisations", label: "Réutilisations" },
   { href: "/statistiques", label: "Statistiques" },
-  { href: "/design-system", label: "Design" },
 ];
 
 export function NavPill() {

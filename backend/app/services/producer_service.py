@@ -124,3 +124,38 @@ async def get_dataset_audit(db: AsyncSession, dataset_id: uuid.UUID) -> list[dic
         }
         for audit, email in result.all()
     ]
+
+
+async def get_stale_datasets(db: AsyncSession, user: User) -> list[dict]:
+    """Jeux non mis à jour depuis plus d'un an."""
+    from app.services.quality_service import is_stale
+
+    org_ids = await db.scalars(
+        select(OrganizationMember.organization_id).where(
+            OrganizationMember.user_id == user.id,
+            OrganizationMember.role.in_(list(PUBLISH_ROLES_SET)),
+        )
+    )
+    user_org_ids = list(org_ids.all())
+    if not user_org_ids:
+        return []
+
+    result = await db.scalars(
+        select(Dataset)
+        .options(selectinload(Dataset.organization))
+        .where(Dataset.organization_id.in_(user_org_ids))
+        .order_by(Dataset.updated_at.asc())
+    )
+    stale = []
+    for ds in result.all():
+        if is_stale(ds):
+            stale.append(
+                {
+                    "slug": ds.slug,
+                    "title": ds.title,
+                    "status": ds.status,
+                    "updated_at": ds.updated_at.isoformat() if ds.updated_at else None,
+                    "organization_name": ds.organization.name if ds.organization else None,
+                }
+            )
+    return stale

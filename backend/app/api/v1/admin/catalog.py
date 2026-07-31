@@ -182,8 +182,8 @@ async def update_platform_settings(
             db.add(PlatformSetting(key=key, value={"v": value}))
     await db.commit()
     invalidate_settings_cache()
-    from app.services.stats_service import _CACHE as stats_cache
+    from app.services.cache_service import invalidate_catalog_cache
 
-    stats_cache.clear()
+    invalidate_catalog_cache()
     settings = await _get_settings(db)
     return PlatformSettingsResponse(**settings)
