@@ -56,6 +56,18 @@ export function DatasetEditPanel({ dataset: initial }: DatasetEditPanelProps) {
     router.refresh();
   }
 
+  async function handleSubmit() {
+    setError("");
+    const response = await fetch(`/api/datasets/${dataset.slug}/submit`, { method: "POST" });
+    const data = await response.json();
+    if (!response.ok) {
+      setError(data.detail ?? "Erreur soumission");
+      return;
+    }
+    setDataset(data);
+    router.refresh();
+  }
+
   return (
     <div>
       <Link href="/producteur/jeux" className="text-sm text-ember hover:underline">
@@ -66,20 +78,38 @@ export function DatasetEditPanel({ dataset: initial }: DatasetEditPanelProps) {
         <Badge variant="ember">{statusLabel(dataset.status)}</Badge>
       </div>
       <p className="mt-2 text-steel">{dataset.organization_name}</p>
+      {dataset.rejection_reason && (
+        <p className="mt-2 text-sm text-ember">Motif de rejet : {dataset.rejection_reason}</p>
+      )}
+
+      {(dataset.status === "draft" || dataset.status === "rejected") && (
+        <Button className="mt-4" onClick={handleSubmit}>
+          Soumettre pour validation
+        </Button>
+      )}
 
       <Card className="mt-8">
         <CardTitle>Ressources ({dataset.resources.length})</CardTitle>
         <div className="mt-4 space-y-2">
           {dataset.resources.map((r) => (
-            <div key={r.id} className="flex justify-between border border-mist p-3 text-sm">
-              <div>
-                <p className="text-graphite">{r.title}</p>
-                <p className="text-slate">{r.format.toUpperCase()} · {r.resource_type}</p>
+            <div key={r.id} className="border border-mist p-3 text-sm">
+              <div className="flex justify-between">
+                <div>
+                  <p className="text-graphite">{r.title}</p>
+                  <p className="text-slate">{r.format.toUpperCase()} · {r.resource_type}</p>
+                </div>
+                <div className="text-right text-slate">
+                  {formatBytes(r.size_bytes)}
+                  {r.checksum && <p className="text-xs">SHA-256: {r.checksum.slice(0, 12)}…</p>}
+                </div>
               </div>
-              <div className="text-right text-slate">
-                {formatBytes(r.size_bytes)}
-                {r.checksum && <p className="text-xs">SHA-256: {r.checksum.slice(0, 12)}…</p>}
-              </div>
+              {r.versions && r.versions.length > 0 && (
+                <div className="mt-2 border-t border-mist pt-2 text-xs text-slate">
+                  {r.versions.map((v) => (
+                    <p key={v.id}>v{v.version_number} — {v.changelog ?? "—"} ({new Date(v.created_at).toLocaleDateString("fr-FR")})</p>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>

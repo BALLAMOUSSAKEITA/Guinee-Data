@@ -24,6 +24,17 @@ export interface Resource {
   checksum: string | null;
   resource_type: string;
   created_at: string;
+  versions?: ResourceVersion[];
+}
+
+export interface ResourceVersion {
+  id: string;
+  version_number: number;
+  storage_url: string;
+  checksum: string;
+  size_bytes: number;
+  changelog: string | null;
+  created_at: string;
 }
 
 export interface Dataset {
@@ -43,6 +54,7 @@ export interface Dataset {
   temporal_coverage_end: string | null;
   update_frequency: string | null;
   status: string;
+  rejection_reason: string | null;
   resources: Resource[];
   created_at: string;
   updated_at: string;

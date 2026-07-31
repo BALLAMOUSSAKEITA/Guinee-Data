@@ -56,6 +56,18 @@ class LicenseResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class ResourceVersionResponse(BaseModel):
+    id: uuid.UUID
+    version_number: int
+    storage_url: str
+    checksum: str
+    size_bytes: int
+    changelog: str | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
 class ResourceResponse(BaseModel):
     id: uuid.UUID
     title: str
@@ -67,6 +79,7 @@ class ResourceResponse(BaseModel):
     checksum: str | None
     resource_type: str
     created_at: datetime
+    versions: list[ResourceVersionResponse] = []
 
     model_config = {"from_attributes": True}
 
@@ -101,6 +114,12 @@ class DatasetUpdate(BaseModel):
     temporal_coverage_end: date | None = None
     update_frequency: UpdateFrequency | None = None
     status: DatasetStatus | None = None
+    data_schema: dict | None = None
+    data_dictionary: list[dict] | None = None
+
+
+class DatasetRejectRequest(BaseModel):
+    reason: str = Field(min_length=10)
 
 
 class DatasetResponse(BaseModel):
@@ -120,6 +139,9 @@ class DatasetResponse(BaseModel):
     temporal_coverage_end: date | None
     update_frequency: str | None
     status: str
+    data_schema: dict | None = Field(default=None, serialization_alias="schema")
+    data_dictionary: list | None = None
+    rejection_reason: str | None = None
     resources: list[ResourceResponse] = []
     created_at: datetime
     updated_at: datetime

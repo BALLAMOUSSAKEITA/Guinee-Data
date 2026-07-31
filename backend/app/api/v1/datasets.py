@@ -17,6 +17,7 @@ from app.schemas.dataset import (
     LicenseResponse,
     ResourceResponse,
     ResourceUrlCreate,
+    ResourceVersionResponse,
     ThemeResponse,
 )
 from app.services import dataset_service as ds_service
@@ -156,6 +157,40 @@ async def add_url_resource(
         _is_platform_admin(user),
     )
     return ds_service.serialize_resource(resource)
+
+
+@router.post("/{slug}/submit", response_model=DatasetResponse)
+async def submit_dataset(
+    slug: str,
+    user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DatasetResponse:
+    dataset = await ds_service.submit_dataset(db, slug, user, _is_platform_admin(user))
+    return ds_service.serialize_dataset(dataset)
+
+
+@router.post("/{slug}/resources/{resource_id}/versions", response_model=ResourceVersionResponse, status_code=201)
+async def add_resource_version(
+    slug: str,
+    resource_id: uuid.UUID,
+    user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    file: UploadFile = File(...),
+    changelog: str | None = Form(None),
+) -> ResourceVersionResponse:
+    content = await file.read()
+    version = await ds_service.add_resource_version(
+        db,
+        slug,
+        resource_id,
+        user,
+        content,
+        file.filename or "resource",
+        file.content_type,
+        changelog,
+        _is_platform_admin(user),
+    )
+    return ResourceVersionResponse.model_validate(version)
 
 
 @router.post("/{slug}/restore", response_model=DatasetResponse)

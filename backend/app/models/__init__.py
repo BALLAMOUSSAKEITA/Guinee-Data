@@ -181,6 +181,27 @@ class Resource(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     dataset: Mapped["Dataset"] = relationship(back_populates="resources")
+    versions: Mapped[list["ResourceVersion"]] = relationship(
+        back_populates="resource", cascade="all, delete-orphan"
+    )
+
+
+class ResourceVersion(Base):
+    __tablename__ = "resource_versions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    resource_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("resources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version_number: Mapped[int] = mapped_column(nullable=False)
+    storage_url: Mapped[str] = mapped_column(String(1000), nullable=False)
+    checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    changelog: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    resource: Mapped["Resource"] = relationship(back_populates="versions")
 
 
 class RefreshToken(Base):

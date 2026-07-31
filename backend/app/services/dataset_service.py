@@ -8,10 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.config import settings
-from app.models import Dataset, License, Organization, OrganizationMember, Resource, Theme, User
+from app.models import Dataset, License, Organization, OrganizationMember, Resource, ResourceVersion, Theme, User
 from app.schemas.dataset import DatasetCreate, DatasetResponse, DatasetStatus, DatasetUpdate, ResourceResponse
 from app.schemas.organization import OrgMemberRole
 from app.services.storage_service import upload_file
+from app.utils.csv_schema import csv_to_data_dictionary, detect_csv_schema
 from app.utils.slug import unique_slug
 
 PUBLISH_ROLES = {OrgMemberRole.ORG_ADMIN.value, OrgMemberRole.CONTRIBUTOR.value}
@@ -30,6 +31,8 @@ ALLOWED_MIME = {
 
 
 def serialize_resource(resource: Resource) -> ResourceResponse:
+    from app.schemas.dataset import ResourceVersionResponse
+
     return ResourceResponse(
         id=resource.id,
         title=resource.title,
@@ -41,6 +44,18 @@ def serialize_resource(resource: Resource) -> ResourceResponse:
         checksum=resource.checksum,
         resource_type=resource.resource_type,
         created_at=resource.created_at,
+        versions=[
+            ResourceVersionResponse(
+                id=v.id,
+                version_number=v.version_number,
+                storage_url=v.storage_url,
+                checksum=v.checksum,
+                size_bytes=v.size_bytes,
+                changelog=v.changelog,
+                created_at=v.created_at,
+            )
+            for v in sorted(resource.versions, key=lambda x: x.version_number, reverse=True)
+        ],
     )
 
 
@@ -62,6 +77,9 @@ def serialize_dataset(dataset: Dataset) -> DatasetResponse:
         temporal_coverage_end=dataset.temporal_coverage_end,
         update_frequency=dataset.update_frequency,
         status=dataset.status,
+        data_schema=dataset.schema,
+        data_dictionary=dataset.data_dictionary,
+        rejection_reason=dataset.rejection_reason,
         resources=[serialize_resource(r) for r in dataset.resources],
         created_at=dataset.created_at,
         updated_at=dataset.updated_at,
@@ -73,7 +91,7 @@ async def _get_dataset_by_slug(db: AsyncSession, slug: str) -> Dataset | None:
         select(Dataset)
         .options(
             selectinload(Dataset.themes),
-            selectinload(Dataset.resources),
+            selectinload(Dataset.resources).selectinload(Resource.versions),
             selectinload(Dataset.license),
             selectinload(Dataset.organization),
         )
@@ -199,7 +217,7 @@ async def list_datasets(
 
     query = select(Dataset).options(
         selectinload(Dataset.themes),
-        selectinload(Dataset.resources),
+        selectinload(Dataset.resources).selectinload(Resource.versions),
         selectinload(Dataset.license),
         selectinload(Dataset.organization),
     )
@@ -275,6 +293,10 @@ async def update_dataset(
         dataset.temporal_coverage_end = data.temporal_coverage_end
     if data.update_frequency is not None:
         dataset.update_frequency = data.update_frequency.value
+    if data.data_schema is not None:
+        dataset.schema = data.data_schema
+    if data.data_dictionary is not None:
+        dataset.data_dictionary = data.data_dictionary
 
     await db.commit()
     loaded = await _get_dataset_by_slug(db, slug)
@@ -346,9 +368,166 @@ async def add_file_resource(
         resource_type="file",
     )
     db.add(resource)
+    await db.flush()
+
+    db.add(
+        ResourceVersion(
+            resource_id=resource.id,
+            version_number=1,
+            storage_url=url,
+            checksum=checksum,
+            size_bytes=len(content),
+            changelog="Version initiale",
+            created_by=user.id,
+        )
+    )
+
+    if fmt == "csv" and not dataset.schema:
+        detected = detect_csv_schema(content)
+        dataset.schema = detected
+        if not dataset.data_dictionary:
+            dataset.data_dictionary = csv_to_data_dictionary(detected)
+
     await db.commit()
     await db.refresh(resource)
     return resource
+
+
+async def add_resource_version(
+    db: AsyncSession,
+    slug: str,
+    resource_id: uuid.UUID,
+    user: User,
+    content: bytes,
+    filename: str,
+    content_type: str | None,
+    changelog: str | None,
+    is_platform_admin: bool,
+) -> ResourceVersion:
+    dataset = await get_dataset(db, slug, user, is_platform_admin)
+    await _ensure_can_publish(db, dataset.organization_id, user, is_platform_admin)
+
+    resource = await db.get(Resource, resource_id)
+    if resource is None or resource.dataset_id != dataset.id:
+        raise HTTPException(status_code=404, detail="Ressource introuvable")
+
+    max_file = settings.max_resource_size_mb * 1024 * 1024
+    if len(content) > max_file:
+        raise HTTPException(status_code=400, detail=f"Fichier trop volumineux (max {settings.max_resource_size_mb} Mo)")
+
+    fmt = _detect_format(filename, content_type)
+    url, checksum = await upload_file(content, filename, content_type or "application/octet-stream")
+
+    last_version = await db.scalar(
+        select(func.max(ResourceVersion.version_number)).where(ResourceVersion.resource_id == resource_id)
+    )
+    next_version = (last_version or 0) + 1
+
+    version = ResourceVersion(
+        resource_id=resource_id,
+        version_number=next_version,
+        storage_url=url,
+        checksum=checksum,
+        size_bytes=len(content),
+        changelog=changelog or f"Version {next_version}",
+        created_by=user.id,
+    )
+    db.add(version)
+
+    resource.storage_url = url
+    resource.checksum = checksum
+    resource.size_bytes = len(content)
+    resource.format = fmt
+
+    if fmt == "csv":
+        detected = detect_csv_schema(content)
+        dataset.schema = detected
+        if not dataset.data_dictionary:
+            dataset.data_dictionary = csv_to_data_dictionary(detected)
+
+    await db.commit()
+    await db.refresh(version)
+    return version
+
+
+async def submit_dataset(db: AsyncSession, slug: str, user: User, is_platform_admin: bool) -> Dataset:
+    dataset = await get_dataset(db, slug, user, is_platform_admin)
+    await _ensure_can_publish(db, dataset.organization_id, user, is_platform_admin)
+
+    if dataset.status not in (DatasetStatus.DRAFT.value, DatasetStatus.REJECTED.value):
+        raise HTTPException(status_code=400, detail="Ce jeu ne peut pas être soumis")
+
+    if not dataset.resources:
+        raise HTTPException(status_code=400, detail="Au moins une ressource est requise")
+
+    dataset.status = DatasetStatus.PENDING.value
+    dataset.rejection_reason = None
+    await db.commit()
+    loaded = await _get_dataset_by_slug(db, slug)
+    assert loaded is not None
+    return loaded
+
+
+async def approve_dataset(db: AsyncSession, slug: str) -> Dataset:
+    dataset = await _get_dataset_by_slug(db, slug)
+    if dataset is None:
+        raise HTTPException(status_code=404, detail="Jeu de données introuvable")
+    if dataset.status != DatasetStatus.PENDING.value:
+        raise HTTPException(status_code=400, detail="Jeu non en attente de validation")
+
+    dataset.status = DatasetStatus.PUBLISHED.value
+    dataset.rejection_reason = None
+    await db.commit()
+
+    from app.services.notification_service import notify_dataset_approved
+    from app.models import OrganizationMember
+
+    creator = await db.scalar(
+        select(User)
+        .join(OrganizationMember, OrganizationMember.user_id == User.id)
+        .where(
+            OrganizationMember.organization_id == dataset.organization_id,
+            OrganizationMember.role == OrgMemberRole.ORG_ADMIN.value,
+        )
+        .limit(1)
+    )
+    if creator:
+        await notify_dataset_approved(creator.email, dataset.title)
+
+    loaded = await _get_dataset_by_slug(db, slug)
+    assert loaded is not None
+    return loaded
+
+
+async def reject_dataset(db: AsyncSession, slug: str, reason: str) -> Dataset:
+    dataset = await _get_dataset_by_slug(db, slug)
+    if dataset is None:
+        raise HTTPException(status_code=404, detail="Jeu de données introuvable")
+    if dataset.status != DatasetStatus.PENDING.value:
+        raise HTTPException(status_code=400, detail="Jeu non en attente de validation")
+
+    dataset.status = DatasetStatus.REJECTED.value
+    dataset.rejection_reason = reason
+    await db.commit()
+
+    from app.services.notification_service import notify_dataset_rejected
+    from app.models import OrganizationMember
+
+    creator = await db.scalar(
+        select(User)
+        .join(OrganizationMember, OrganizationMember.user_id == User.id)
+        .where(
+            OrganizationMember.organization_id == dataset.organization_id,
+            OrganizationMember.role == OrgMemberRole.ORG_ADMIN.value,
+        )
+        .limit(1)
+    )
+    if creator:
+        await notify_dataset_rejected(creator.email, dataset.title, reason)
+
+    loaded = await _get_dataset_by_slug(db, slug)
+    assert loaded is not None
+    return loaded
 
 
 async def add_url_resource(
