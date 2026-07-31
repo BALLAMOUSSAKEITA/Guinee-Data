@@ -51,3 +51,10 @@ def template_dataset_rejected(title: str, reason: str) -> str:
     body = f"""<p>Votre jeu <strong>{escape(title)}</strong> a été rejeté.</p>
     <p><strong>Motif :</strong> {escape(reason)}</p>"""
     return _base_template("Jeu rejeté", body)
+
+
+def template_export_ready(download_url: str) -> str:
+    body = f"""<p>Votre export du catalogue est prêt au téléchargement.</p>
+    <p><a href="{escape(download_url)}" style="color:#E8590C">Télécharger l'export →</a></p>
+    <p style="font-size:12px;color:#8A8A8A">Ce lien est valable 7 jours.</p>"""
+    return _base_template("Export catalogue prêt", body)

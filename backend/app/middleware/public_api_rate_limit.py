@@ -39,6 +39,7 @@ class PublicApiRateLimitMiddleware(BaseHTTPMiddleware):
                 if key_id:
                     limit = settings.api_rate_limit_key
                     scope_key = f"key:{key_id}"
+                    request.state.api_key_id = key_id
 
         result = check_rate_limit(scope_key, limit)
 

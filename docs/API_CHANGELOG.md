@@ -2,9 +2,28 @@
 
 Toutes les modifications breaking de l'API publique sont documentées ici.
 
-## v1.0.0 (Sprint 13)
+## v1.1.0 (Sprint 14)
 
-Première version stable de l'API REST publique.
+### Ajouts
+
+- Exports catalogue : `/api/v1/export/datasets.json`, `.csv`, `.xml`
+- Export asynchrone pour catalogues > 1000 jeux (`?async=true`)
+- Polling statut export : `GET /api/v1/export/jobs/{id}`
+- Journalisation usage API et dashboard admin `/admin/api-usage`
+- Portail développeur enrichi : `/developers`, `/developers/quickstart`
+
+### Endpoints export
+
+| Méthode | Chemin | Description |
+|---------|--------|-------------|
+| GET | `/api/v1/export/datasets.json` | Export JSON complet |
+| GET | `/api/v1/export/datasets.csv` | Export CSV |
+| GET | `/api/v1/export/datasets.xml` | Export XML |
+| GET | `/api/v1/export/jobs/{id}` | Statut export async |
+
+---
+
+## v1.0.0 (Sprint 13) — détail
 
 ### Endpoints
 

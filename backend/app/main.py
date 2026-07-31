@@ -6,7 +6,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.api.v1 import auth, catalog, comments, datasets, health, notifications, organizations, producer, public_api, reports, reuses, stats, subscriptions, users
+from app.api.v1 import auth, catalog, comments, datasets, export, health, notifications, organizations, producer, public_api, reports, reuses, stats, subscriptions, users
+from app.api.v1.admin import api_usage as admin_api_usage
 from app.api.v1.admin import catalog as admin_catalog
 from app.api.v1.admin import datasets as admin_datasets
 from app.api.v1.admin import moderation as admin_moderation
@@ -15,6 +16,7 @@ from app.api.v1.admin import reuses as admin_reuses
 from app.api.v1.admin import stats as admin_stats
 from app.api.v1.admin import users as admin_users
 from app.config import settings
+from app.middleware.api_usage_log import ApiUsageLogMiddleware
 from app.middleware.public_api_rate_limit import PublicApiRateLimitMiddleware
 
 
@@ -45,6 +47,7 @@ app = FastAPI(
 )
 
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(ApiUsageLogMiddleware)
 app.add_middleware(PublicApiRateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -75,6 +78,7 @@ app.include_router(admin_catalog.catalog_router, prefix="/admin", tags=["admin"]
 app.include_router(admin_stats.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_reuses.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_moderation.router, prefix="/admin", tags=["admin"])
+app.include_router(admin_api_usage.router, prefix="/admin", tags=["admin"])
 
 public_api_app = FastAPI(
     title="Data Guinée Public API",
@@ -85,6 +89,7 @@ public_api_app = FastAPI(
     openapi_url="/openapi.json",
 )
 public_api_app.include_router(public_api.router)
+public_api_app.include_router(export.router)
 app.mount("/api/v1", public_api_app)
 
 
