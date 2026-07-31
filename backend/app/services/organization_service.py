@@ -290,6 +290,39 @@ async def ensure_can_manage_members(
         raise HTTPException(status_code=403, detail="Permissions insuffisantes")
 
 
+async def transfer_org_admin(
+    db: AsyncSession,
+    org_id: uuid.UUID,
+    new_admin_user_id: uuid.UUID,
+    actor: User,
+    is_platform_admin: bool,
+) -> None:
+    actor_role = await _user_org_role(db, actor.id, org_id)
+    if not is_platform_admin and actor_role != OrgMemberRole.ORG_ADMIN.value:
+        raise HTTPException(status_code=403, detail="Permissions insuffisantes")
+
+    new_admin = await db.scalar(
+        select(OrganizationMember).where(
+            OrganizationMember.organization_id == org_id,
+            OrganizationMember.user_id == new_admin_user_id,
+        )
+    )
+    if new_admin is None:
+        raise HTTPException(status_code=404, detail="Membre introuvable")
+
+    actor_member = await db.scalar(
+        select(OrganizationMember).where(
+            OrganizationMember.organization_id == org_id,
+            OrganizationMember.user_id == actor.id,
+        )
+    )
+
+    new_admin.role = OrgMemberRole.ORG_ADMIN.value
+    if actor_member and actor.id != new_admin_user_id:
+        actor_member.role = OrgMemberRole.CONTRIBUTOR.value
+    await db.commit()
+
+
 async def list_members(
     db: AsyncSession, org_id: uuid.UUID
 ) -> list[tuple[OrganizationMember, User]]:

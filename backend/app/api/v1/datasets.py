@@ -99,6 +99,19 @@ async def get_dataset(
     return ds_service.serialize_dataset(dataset)
 
 
+@router.get("/{slug}/audit")
+async def get_dataset_audit(
+    slug: str,
+    user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[dict]:
+    from app.services import producer_service
+
+    is_admin = _is_platform_admin(user)
+    dataset = await ds_service.get_dataset(db, slug, user, is_admin)
+    return await producer_service.get_dataset_audit(db, dataset.id)
+
+
 @router.post("/{slug}/view")
 async def record_dataset_view(
     slug: str,

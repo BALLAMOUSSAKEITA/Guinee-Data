@@ -169,3 +169,13 @@ async def remove_member(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> None:
     await org_service.remove_member(db, org_id, user_id, user, _is_platform_admin(user))
+
+
+@router.post("/{org_id}/members/{user_id}/transfer-admin", status_code=204)
+async def transfer_org_admin(
+    org_id: uuid.UUID,
+    user_id: uuid.UUID,
+    user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    await org_service.transfer_org_admin(db, org_id, user_id, user, _is_platform_admin(user))

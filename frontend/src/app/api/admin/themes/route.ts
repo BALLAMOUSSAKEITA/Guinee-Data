@@ -1,0 +1,21 @@
+import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { AUTH_COOKIES } from "@/lib/auth";
+import { API_URL } from "@/lib/auth-route";
+
+async function getToken() {
+  const store = await cookies();
+  return store.get(AUTH_COOKIES.access)?.value;
+}
+
+export async function POST(request: NextRequest) {
+  const token = await getToken();
+  if (!token) return NextResponse.json({ detail: "Auth requise" }, { status: 401 });
+  const body = await request.json();
+  const response = await fetch(`${API_URL}/admin/themes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  return NextResponse.json(await response.json(), { status: response.status });
+}

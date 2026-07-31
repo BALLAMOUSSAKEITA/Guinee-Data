@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.rate_limit import InMemoryRateLimiter
-from app.models import Dataset, Resource, ResourceVersion
+from app.models import Dataset, DownloadEvent, Resource, ResourceVersion
 from app.schemas.dataset import DatasetStatus
 from app.services.storage_service import (
     download_object_bytes,
@@ -70,10 +70,14 @@ async def get_download_url(
             raise HTTPException(status_code=404, detail="Version introuvable")
         url = generate_presigned_download_url(version.storage_url)
         filename = f"{resource.title}-v{version.version_number}.{resource.format}"
+        dataset.download_count += 1
+        db.add(DownloadEvent(dataset_id=dataset.id))
+        await db.commit()
         return url, filename
 
     if resource.resource_type == "url" and resource.external_url:
         dataset.download_count += 1
+        db.add(DownloadEvent(dataset_id=dataset.id))
         await db.commit()
         return resource.external_url, f"{resource.title}.{resource.format}"
 
@@ -81,6 +85,7 @@ async def get_download_url(
         raise HTTPException(status_code=404, detail="Fichier non disponible")
 
     dataset.download_count += 1
+    db.add(DownloadEvent(dataset_id=dataset.id))
     await db.commit()
     url = generate_presigned_download_url(resource.storage_url)
     return url, f"{resource.title}.{resource.format}"

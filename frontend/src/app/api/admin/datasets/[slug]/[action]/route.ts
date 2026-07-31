@@ -9,7 +9,7 @@ async function getToken() {
 }
 
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ slug: string; action: string }> },
 ) {
   const { slug, action } = await params;
@@ -18,14 +18,17 @@ export async function POST(
     return NextResponse.json({ detail: "Authentification requise" }, { status: 401 });
   }
 
-  const body = action === "reject" ? await _request.json() : undefined;
-  const response = await fetch(`${API_URL}/admin/datasets/${slug}/${action}`, {
+  const endpoint = action === "request-changes" ? "request-changes" : action;
+  const body = await request.json();
+  const payload = action === "reject" ? { reason: body.reason } : body;
+
+  const response = await fetch(`${API_URL}/admin/datasets/${slug}/${endpoint}`, {
     method: "POST",
     headers: {
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: JSON.stringify(payload),
   });
   const data = await response.json();
   return NextResponse.json(data, { status: response.status });

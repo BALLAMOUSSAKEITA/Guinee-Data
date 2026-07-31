@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import httpx
@@ -80,6 +81,7 @@ def serialize_dataset(dataset: Dataset) -> DatasetResponse:
         data_schema=dataset.schema,
         data_dictionary=dataset.data_dictionary,
         rejection_reason=dataset.rejection_reason,
+        submitted_at=dataset.submitted_at,
         view_count=dataset.view_count,
         download_count=dataset.download_count,
         resource_formats=sorted({r.format for r in dataset.resources}),
@@ -305,8 +307,10 @@ async def update_dataset(
     if data.data_dictionary is not None:
         dataset.data_dictionary = data.data_dictionary
 
+    from app.services.audit_service import log_audit
     from app.services.catalog_service import update_search_vector
 
+    await log_audit(db, dataset.id, user.id, "updated", "Métadonnées modifiées")
     await update_search_vector(db, dataset.id)
     await db.commit()
     loaded = await _get_dataset_by_slug(db, slug)
@@ -472,6 +476,10 @@ async def submit_dataset(db: AsyncSession, slug: str, user: User, is_platform_ad
 
     dataset.status = DatasetStatus.PENDING.value
     dataset.rejection_reason = None
+    dataset.submitted_at = datetime.now(timezone.utc)
+    from app.services.audit_service import log_audit
+
+    await log_audit(db, dataset.id, user.id, "submitted", "Soumis pour validation")
     await db.commit()
     loaded = await _get_dataset_by_slug(db, slug)
     assert loaded is not None
@@ -487,6 +495,9 @@ async def approve_dataset(db: AsyncSession, slug: str) -> Dataset:
 
     dataset.status = DatasetStatus.PUBLISHED.value
     dataset.rejection_reason = None
+    from app.services.audit_service import log_audit
+
+    await log_audit(db, dataset.id, None, "approved", "Jeu publié")
     await db.commit()
 
     from app.services.notification_service import notify_dataset_approved
@@ -518,6 +529,9 @@ async def reject_dataset(db: AsyncSession, slug: str, reason: str) -> Dataset:
 
     dataset.status = DatasetStatus.REJECTED.value
     dataset.rejection_reason = reason
+    from app.services.audit_service import log_audit
+
+    await log_audit(db, dataset.id, None, "rejected", reason)
     await db.commit()
 
     from app.services.notification_service import notify_dataset_rejected
@@ -534,6 +548,39 @@ async def reject_dataset(db: AsyncSession, slug: str, reason: str) -> Dataset:
     )
     if creator:
         await notify_dataset_rejected(creator.email, dataset.title, reason)
+
+    loaded = await _get_dataset_by_slug(db, slug)
+    assert loaded is not None
+    return loaded
+
+
+async def request_changes(db: AsyncSession, slug: str, message: str) -> Dataset:
+    dataset = await _get_dataset_by_slug(db, slug)
+    if dataset is None:
+        raise HTTPException(status_code=404, detail="Jeu de données introuvable")
+    if dataset.status != DatasetStatus.PENDING.value:
+        raise HTTPException(status_code=400, detail="Jeu non en attente de validation")
+
+    dataset.status = DatasetStatus.DRAFT.value
+    dataset.rejection_reason = message
+    from app.services.audit_service import log_audit
+    from app.services.notification_service import notify_dataset_rejected
+    from app.models import OrganizationMember
+
+    await log_audit(db, dataset.id, None, "changes_requested", message)
+    await db.commit()
+
+    creator = await db.scalar(
+        select(User)
+        .join(OrganizationMember, OrganizationMember.user_id == User.id)
+        .where(
+            OrganizationMember.organization_id == dataset.organization_id,
+            OrganizationMember.role == OrgMemberRole.ORG_ADMIN.value,
+        )
+        .limit(1)
+    )
+    if creator:
+        await notify_dataset_rejected(creator.email, dataset.title, message)
 
     loaded = await _get_dataset_by_slug(db, slug)
     assert loaded is not None

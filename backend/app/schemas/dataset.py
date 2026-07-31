@@ -142,6 +142,7 @@ class DatasetResponse(BaseModel):
     data_schema: dict | None = Field(default=None, serialization_alias="schema")
     data_dictionary: list | None = None
     rejection_reason: str | None = None
+    submitted_at: datetime | None = None
     view_count: int = 0
     download_count: int = 0
     resource_formats: list[str] = []

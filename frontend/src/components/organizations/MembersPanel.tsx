@@ -63,6 +63,14 @@ export function MembersPanel({ orgId, initialMembers }: MembersPanelProps) {
     await loadMembers();
   }
 
+  async function handleTransfer(userId: string) {
+    if (!confirm("Transférer le rôle org_admin à ce membre ?")) return;
+    await fetch(`/api/organizations/${orgId}/members/${userId}/transfer-admin`, {
+      method: "POST",
+    });
+    await loadMembers();
+  }
+
   return (
     <div className="space-y-6">
       <Card>
@@ -83,6 +91,11 @@ export function MembersPanel({ orgId, initialMembers }: MembersPanelProps) {
                 <Button variant="ghost" size="sm" onClick={() => handleRemove(m.user_id)}>
                   Retirer
                 </Button>
+                {m.role !== "org_admin" && (
+                  <Button variant="outline" size="sm" onClick={() => handleTransfer(m.user_id)}>
+                    Nommer admin
+                  </Button>
+                )}
               </div>
             </div>
           ))}
