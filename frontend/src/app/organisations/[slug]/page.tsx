@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Organization, orgTypeLabel } from "@/lib/organizations";
 import { getCurrentUser } from "@/lib/api-server";
 import { CertifiedBadge } from "@/components/organizations/CertifiedBadge";
+import { SubscribeButton } from "@/components/subscriptions/SubscribeButton";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
@@ -48,6 +49,11 @@ export default async function OrganisationDetailPage({
             <Badge variant="outline">{org.dataset_count} jeux de données</Badge>
             <Badge variant="outline">{org.member_count} membres</Badge>
           </div>
+          {user && (
+            <div className="mt-4">
+              <SubscribeButton targetType="organization" targetId={org.id} loggedIn />
+            </div>
+          )}
           {org.website && (
             <a
               href={org.website}

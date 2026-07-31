@@ -10,6 +10,7 @@ import { ViewTracker } from "@/components/catalog/ViewTracker";
 import { DatasetReusesSection } from "@/components/reuses/DatasetReusesSection";
 import { CommentsSection } from "@/components/community/CommentsSection";
 import { ReportModal } from "@/components/community/ReportModal";
+import { SubscribeButton } from "@/components/subscriptions/SubscribeButton";
 import { AuthUser } from "@/lib/auth";
 import { CommentList } from "@/lib/community";
 import { UPDATE_FREQUENCIES } from "@/lib/datasets";
@@ -60,6 +61,7 @@ export function DatasetDetail({ dataset, reuses = [], user = null, initialCommen
           ))}
           {dataset.license_name && <Badge variant="outline">{dataset.license_name}</Badge>}
         </div>
+        <SubscribeButton targetType="dataset" targetId={dataset.id} loggedIn={Boolean(user)} />
         <ReportModal targetType="dataset" targetId={dataset.id} />
       </div>
 

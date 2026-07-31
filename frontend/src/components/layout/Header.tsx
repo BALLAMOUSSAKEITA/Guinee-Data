@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NavPill } from "./NavPill";
 import { AuthActions } from "./AuthActions";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 export function Header() {
   return (
@@ -12,7 +13,10 @@ export function Header() {
 
         <NavPill />
 
-        <AuthActions />
+        <div className="flex items-center gap-1">
+          <NotificationBell />
+          <AuthActions />
+        </div>
       </div>
     </header>
   );

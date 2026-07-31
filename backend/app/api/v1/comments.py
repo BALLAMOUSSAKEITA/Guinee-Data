@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import CurrentUser, RequireAdmin
@@ -30,8 +30,11 @@ async def create_dataset_comment(
     data: CommentCreate,
     user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ) -> CommentResponse:
-    comment = await comment_service.create_dataset_comment(db, slug, user, data)
+    comment = await comment_service.create_dataset_comment(
+        db, slug, user, data, background_tasks
+    )
     return CommentResponse(**comment)
 
 

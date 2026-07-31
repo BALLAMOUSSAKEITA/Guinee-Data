@@ -418,6 +418,7 @@ async def add_resource_version(
     content_type: str | None,
     changelog: str | None,
     is_platform_admin: bool,
+    background_tasks=None,
 ) -> ResourceVersion:
     dataset = await get_dataset(db, slug, user, is_platform_admin)
     await _ensure_can_publish(db, dataset.organization_id, user, is_platform_admin)
@@ -462,6 +463,14 @@ async def add_resource_version(
 
     await db.commit()
     await db.refresh(version)
+
+    if dataset.status == DatasetStatus.PUBLISHED.value:
+        from app.services.notification_service import notify_dataset_updated
+
+        loaded = await _get_dataset_by_slug(db, slug)
+        if loaded:
+            await notify_dataset_updated(db, loaded, background_tasks, user.id)
+
     return version
 
 
@@ -487,7 +496,12 @@ async def submit_dataset(db: AsyncSession, slug: str, user: User, is_platform_ad
     return loaded
 
 
-async def approve_dataset(db: AsyncSession, slug: str) -> Dataset:
+async def approve_dataset(
+    db: AsyncSession,
+    slug: str,
+    background_tasks=None,
+    admin_id: uuid.UUID | None = None,
+) -> Dataset:
     dataset = await _get_dataset_by_slug(db, slug)
     if dataset is None:
         raise HTTPException(status_code=404, detail="Jeu de données introuvable")
@@ -510,7 +524,10 @@ async def approve_dataset(db: AsyncSession, slug: str) -> Dataset:
     )
     await db.commit()
 
-    from app.services.notification_service import notify_dataset_approved
+    from app.services.notification_service import (
+        notify_dataset_approved,
+        notify_dataset_published_to_subscribers,
+    )
     from app.models import OrganizationMember
 
     creator = await db.scalar(
@@ -522,15 +539,22 @@ async def approve_dataset(db: AsyncSession, slug: str) -> Dataset:
         )
         .limit(1)
     )
-    if creator:
-        await notify_dataset_approved(creator.email, dataset.title)
-
     loaded = await _get_dataset_by_slug(db, slug)
     assert loaded is not None
+    await notify_dataset_published_to_subscribers(db, loaded, background_tasks, admin_id)
+    if creator:
+        await notify_dataset_approved(
+            db, creator.email, loaded.title, creator.id, background_tasks
+        )
     return loaded
 
 
-async def reject_dataset(db: AsyncSession, slug: str, reason: str) -> Dataset:
+async def reject_dataset(
+    db: AsyncSession,
+    slug: str,
+    reason: str,
+    background_tasks=None,
+) -> Dataset:
     dataset = await _get_dataset_by_slug(db, slug)
     if dataset is None:
         raise HTTPException(status_code=404, detail="Jeu de données introuvable")
@@ -557,14 +581,21 @@ async def reject_dataset(db: AsyncSession, slug: str, reason: str) -> Dataset:
         .limit(1)
     )
     if creator:
-        await notify_dataset_rejected(creator.email, dataset.title, reason)
+        await notify_dataset_rejected(
+            db, creator.email, dataset.title, reason, creator.id, background_tasks
+        )
 
     loaded = await _get_dataset_by_slug(db, slug)
     assert loaded is not None
     return loaded
 
 
-async def request_changes(db: AsyncSession, slug: str, message: str) -> Dataset:
+async def request_changes(
+    db: AsyncSession,
+    slug: str,
+    message: str,
+    background_tasks=None,
+) -> Dataset:
     dataset = await _get_dataset_by_slug(db, slug)
     if dataset is None:
         raise HTTPException(status_code=404, detail="Jeu de données introuvable")
@@ -590,7 +621,9 @@ async def request_changes(db: AsyncSession, slug: str, message: str) -> Dataset:
         .limit(1)
     )
     if creator:
-        await notify_dataset_rejected(creator.email, dataset.title, message)
+        await notify_dataset_rejected(
+            db, creator.email, dataset.title, message, creator.id, background_tasks
+        )
 
     loaded = await _get_dataset_by_slug(db, slug)
     assert loaded is not None

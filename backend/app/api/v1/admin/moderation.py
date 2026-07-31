@@ -1,7 +1,7 @@
 from typing import Annotated
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import RequireAdmin
@@ -47,6 +47,7 @@ async def update_report(
     admin: RequireAdmin,
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ) -> ReportItemResponse:
     result = await moderation_service.update_report(
         db,
@@ -57,6 +58,7 @@ async def update_report(
         data.resolution_note,
         data.hide_content,
         client_ip(request),
+        background_tasks,
     )
     return ReportItemResponse(**result)
 

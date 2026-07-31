@@ -5,9 +5,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import CurrentUser
 from app.database import get_db
+from app.schemas.notification import (
+    NotificationPreferencesResponse,
+    NotificationPreferencesUpdate,
+)
 from app.schemas.stats import UserContributionsResponse
 from app.schemas.user import PasswordChangeRequest, ProfileUpdateRequest, UserResponse
-from app.services import stats_service, user_service
+from app.services import notification_service, stats_service, user_service
 
 router = APIRouter()
 
@@ -42,3 +46,24 @@ async def change_my_password(
     db: AsyncSession = Depends(get_db),
 ) -> None:
     await user_service.change_password(db, current_user, data)
+
+
+@router.get("/me/notification-preferences", response_model=NotificationPreferencesResponse)
+async def get_notification_preferences(
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> NotificationPreferencesResponse:
+    prefs = await notification_service.get_preferences(db, current_user.id)
+    return NotificationPreferencesResponse(preferences=prefs)
+
+
+@router.patch("/me/notification-preferences", response_model=NotificationPreferencesResponse)
+async def update_notification_preferences(
+    data: NotificationPreferencesUpdate,
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> NotificationPreferencesResponse:
+    prefs = await notification_service.update_preferences(
+        db, current_user.id, data.preferences
+    )
+    return NotificationPreferencesResponse(preferences=prefs)

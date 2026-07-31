@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -236,6 +236,7 @@ async def add_resource_version(
     resource_id: uuid.UUID,
     user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     changelog: str | None = Form(None),
 ) -> ResourceVersionResponse:
@@ -250,6 +251,7 @@ async def add_resource_version(
         file.content_type,
         changelog,
         _is_platform_admin(user),
+        background_tasks,
     )
     return ResourceVersionResponse.model_validate(version)
 

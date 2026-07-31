@@ -173,7 +173,11 @@ async def list_reuse_comments(
 
 
 async def create_dataset_comment(
-    db: AsyncSession, slug: str, user: User, data: CommentCreate
+    db: AsyncSession,
+    slug: str,
+    user: User,
+    data: CommentCreate,
+    background_tasks=None,
 ) -> dict:
     check_comment_rate_limit(str(user.id))
     dataset = await _get_published_dataset(db, slug)
@@ -203,6 +207,14 @@ async def create_dataset_comment(
         .where(Comment.id == comment.id)
     )
     assert loaded is not None
+
+    if parent and parent.user_id != user.id:
+        from app.services.notification_service import notify_comment_reply
+
+        await notify_comment_reply(
+            db, parent.user_id, dataset.title, dataset.slug, user.id, background_tasks
+        )
+
     return _serialize_comment(loaded)
 
 

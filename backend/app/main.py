@@ -6,7 +6,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.api.v1 import auth, catalog, comments, datasets, health, organizations, producer, reports, reuses, stats, users
+from app.api.v1 import auth, catalog, comments, datasets, health, notifications, organizations, producer, reports, reuses, stats, subscriptions, users
 from app.api.v1.admin import catalog as admin_catalog
 from app.api.v1.admin import datasets as admin_datasets
 from app.api.v1.admin import moderation as admin_moderation
@@ -63,6 +63,8 @@ app.include_router(stats.router)
 app.include_router(reuses.router)
 app.include_router(comments.router)
 app.include_router(reports.router)
+app.include_router(subscriptions.router)
+app.include_router(notifications.router)
 app.include_router(producer.router)
 app.include_router(admin_users.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_organizations.router, prefix="/admin", tags=["admin"])

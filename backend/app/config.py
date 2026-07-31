@@ -30,5 +30,14 @@ class Settings(BaseSettings):
     max_resource_size_mb: int = 100
     max_dataset_size_mb: int = 500
 
+    frontend_url: str = "http://localhost:3000"
+    smtp_enabled: bool = False
+    smtp_host: str = "localhost"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "noreply@data.gouv.gn"
+    smtp_use_tls: bool = True
+
 
 settings = Settings()

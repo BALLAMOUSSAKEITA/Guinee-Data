@@ -1,7 +1,7 @@
 from typing import Annotated
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import RequireAdmin
@@ -44,10 +44,11 @@ async def list_pending_datasets(
 @router.post("/datasets/{slug}/approve", response_model=DatasetResponse)
 async def approve_dataset(
     slug: str,
-    _admin: RequireAdmin,
+    admin: RequireAdmin,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ) -> DatasetResponse:
-    dataset = await ds_service.approve_dataset(db, slug)
+    dataset = await ds_service.approve_dataset(db, slug, background_tasks, admin.id)
     return ds_service.serialize_dataset(dataset)
 
 
@@ -57,8 +58,9 @@ async def reject_dataset(
     data: DatasetRejectRequest,
     _admin: RequireAdmin,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ) -> DatasetResponse:
-    dataset = await ds_service.reject_dataset(db, slug, data.reason)
+    dataset = await ds_service.reject_dataset(db, slug, data.reason, background_tasks)
     return ds_service.serialize_dataset(dataset)
 
 
@@ -68,6 +70,7 @@ async def request_changes(
     data: RequestChangesRequest,
     _admin: RequireAdmin,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ) -> DatasetResponse:
-    dataset = await ds_service.request_changes(db, slug, data.message)
+    dataset = await ds_service.request_changes(db, slug, data.message, background_tasks)
     return ds_service.serialize_dataset(dataset)

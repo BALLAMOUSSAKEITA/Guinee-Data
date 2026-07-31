@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ProfileForm } from "@/components/auth/ProfileForm";
 import { UserContributionsPanel } from "@/components/stats/UserContributionsPanel";
@@ -22,9 +23,18 @@ export default async function MonComptePage() {
   return (
     <div className="px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-2xl">
+        <nav className="mb-6 flex flex-wrap gap-4 text-sm">
+          <Link href="/mon-compte/notifications" className="text-ember hover:underline">
+            Notifications
+          </Link>
+          <Link href="/mon-compte/abonnements" className="text-ember hover:underline">
+            Abonnements
+          </Link>
+        </nav>
         <ProfileForm user={user} />
         <UserContributionsPanel data={contributions} />
       </div>
     </div>
   );
+
 }

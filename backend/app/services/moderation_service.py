@@ -69,6 +69,7 @@ async def update_report(
     resolution_note: str | None = None,
     hide_content: bool = False,
     ip_address: str | None = None,
+    background_tasks=None,
 ) -> dict:
     report = await db.scalar(
         select(Report)
@@ -112,7 +113,13 @@ async def update_report(
     if status == ReportStatus.RESOLVED.value and report.reporter:
         from app.services.notification_service import notify_report_resolved
 
-        await notify_report_resolved(report.reporter.email, report.report_type)
+        await notify_report_resolved(
+            db,
+            report.reporter.email,
+            report.report_type,
+            report.reporter.id,
+            background_tasks,
+        )
 
     await db.commit()
     await db.refresh(report, ["reporter"])
