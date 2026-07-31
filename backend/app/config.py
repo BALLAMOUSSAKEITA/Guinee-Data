@@ -39,5 +39,8 @@ class Settings(BaseSettings):
     smtp_from: str = "noreply@data.gouv.gn"
     smtp_use_tls: bool = True
 
+    api_rate_limit_anon: int = 100
+    api_rate_limit_key: int = 1000
+
 
 settings = Settings()

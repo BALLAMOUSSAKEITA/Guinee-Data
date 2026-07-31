@@ -1,17 +1,19 @@
 from typing import Annotated
+import uuid
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import CurrentUser
 from app.database import get_db
+from app.schemas.api_key import ApiKeyCreate, ApiKeyCreatedResponse, ApiKeyResponse
 from app.schemas.notification import (
     NotificationPreferencesResponse,
     NotificationPreferencesUpdate,
 )
 from app.schemas.stats import UserContributionsResponse
 from app.schemas.user import PasswordChangeRequest, ProfileUpdateRequest, UserResponse
-from app.services import notification_service, stats_service, user_service
+from app.services import api_key_service, notification_service, stats_service, user_service
 
 router = APIRouter()
 
@@ -67,3 +69,38 @@ async def update_notification_preferences(
         db, current_user.id, data.preferences
     )
     return NotificationPreferencesResponse(preferences=prefs)
+
+
+@router.get("/me/api-keys", response_model=list[ApiKeyResponse])
+async def list_api_keys(
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[ApiKeyResponse]:
+    keys = await api_key_service.list_api_keys(db, current_user)
+    return [ApiKeyResponse.model_validate(k) for k in keys]
+
+
+@router.post("/me/api-keys", response_model=ApiKeyCreatedResponse, status_code=201)
+async def create_api_key(
+    data: ApiKeyCreate,
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ApiKeyCreatedResponse:
+    api_key, raw = await api_key_service.create_api_key(db, current_user, data.name)
+    return ApiKeyCreatedResponse(
+        id=api_key.id,
+        name=api_key.name,
+        key_prefix=api_key.key_prefix,
+        created_at=api_key.created_at,
+        last_used_at=api_key.last_used_at,
+        key=raw,
+    )
+
+
+@router.delete("/me/api-keys/{key_id}", status_code=204)
+async def revoke_api_key(
+    key_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    await api_key_service.revoke_api_key(db, current_user, key_id)

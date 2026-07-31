@@ -30,6 +30,9 @@ export default async function MonComptePage() {
           <Link href="/mon-compte/abonnements" className="text-ember hover:underline">
             Abonnements
           </Link>
+          <Link href="/mon-compte/api" className="text-ember hover:underline">
+            Clés API
+          </Link>
         </nav>
         <ProfileForm user={user} />
         <UserContributionsPanel data={contributions} />

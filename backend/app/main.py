@@ -6,7 +6,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.api.v1 import auth, catalog, comments, datasets, health, notifications, organizations, producer, reports, reuses, stats, subscriptions, users
+from app.api.v1 import auth, catalog, comments, datasets, health, notifications, organizations, producer, public_api, reports, reuses, stats, subscriptions, users
 from app.api.v1.admin import catalog as admin_catalog
 from app.api.v1.admin import datasets as admin_datasets
 from app.api.v1.admin import moderation as admin_moderation
@@ -15,6 +15,7 @@ from app.api.v1.admin import reuses as admin_reuses
 from app.api.v1.admin import stats as admin_stats
 from app.api.v1.admin import users as admin_users
 from app.config import settings
+from app.middleware.public_api_rate_limit import PublicApiRateLimitMiddleware
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -44,6 +45,7 @@ app = FastAPI(
 )
 
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(PublicApiRateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -74,6 +76,17 @@ app.include_router(admin_stats.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_reuses.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_moderation.router, prefix="/admin", tags=["admin"])
 
+public_api_app = FastAPI(
+    title="Data Guinée Public API",
+    version="1.0.0",
+    description="API REST publique v1 — accès programmatique au catalogue open data.",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+)
+public_api_app.include_router(public_api.router)
+app.mount("/api/v1", public_api_app)
+
 
 @app.get("/", tags=["root"])
 async def root() -> dict[str, str]:
@@ -81,4 +94,5 @@ async def root() -> dict[str, str]:
         "name": settings.app_name,
         "version": settings.app_version,
         "docs": "/docs",
+        "public_api": "/api/v1/docs",
     }
