@@ -36,6 +36,11 @@ export default function DevelopersPage() {
                 Quickstart →
               </Link>
             </li>
+            <li>
+              <Link href="/developers/python" className="text-ember hover:underline">
+                SDK Python →
+              </Link>
+            </li>
           </ul>
         </nav>
 
@@ -57,6 +62,9 @@ export default function DevelopersPage() {
             </a>
             <Link href="/mon-compte/api">
               <Button variant="ghost">Clés API</Button>
+            </Link>
+            <Link href="/developers/python">
+              <Button variant="ghost">SDK Python</Button>
             </Link>
           </div>
 
