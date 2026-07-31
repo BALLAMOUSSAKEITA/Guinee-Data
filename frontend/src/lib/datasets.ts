@@ -55,6 +55,9 @@ export interface Dataset {
   update_frequency: string | null;
   status: string;
   rejection_reason: string | null;
+  view_count?: number;
+  download_count?: number;
+  resource_formats?: string[];
   resources: Resource[];
   created_at: string;
   updated_at: string;

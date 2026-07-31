@@ -80,6 +80,9 @@ def serialize_dataset(dataset: Dataset) -> DatasetResponse:
         data_schema=dataset.schema,
         data_dictionary=dataset.data_dictionary,
         rejection_reason=dataset.rejection_reason,
+        view_count=dataset.view_count,
+        download_count=dataset.download_count,
+        resource_formats=sorted({r.format for r in dataset.resources}),
         resources=[serialize_resource(r) for r in dataset.resources],
         created_at=dataset.created_at,
         updated_at=dataset.updated_at,
@@ -162,6 +165,10 @@ async def create_dataset(db: AsyncSession, user: User, data: DatasetCreate, is_p
         themes=theme_list,
     )
     db.add(dataset)
+    await db.flush()
+    from app.services.catalog_service import update_search_vector
+
+    await update_search_vector(db, dataset.id)
     await db.commit()
     loaded = await _get_dataset_by_slug(db, slug)
     assert loaded is not None
@@ -298,6 +305,9 @@ async def update_dataset(
     if data.data_dictionary is not None:
         dataset.data_dictionary = data.data_dictionary
 
+    from app.services.catalog_service import update_search_vector
+
+    await update_search_vector(db, dataset.id)
     await db.commit()
     loaded = await _get_dataset_by_slug(db, slug)
     assert loaded is not None

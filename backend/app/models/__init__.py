@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, String, Text, func
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -137,6 +137,9 @@ class Dataset(Base):
     schema: Mapped[dict | None] = mapped_column(JSONB)
     data_dictionary: Mapped[list | None] = mapped_column(JSONB)
     rejection_reason: Mapped[str | None] = mapped_column(Text)
+    view_count: Mapped[int] = mapped_column(default=0)
+    download_count: Mapped[int] = mapped_column(default=0)
+    search_vector: Mapped[str | None] = mapped_column(TSVECTOR)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
