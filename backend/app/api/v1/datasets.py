@@ -162,8 +162,11 @@ async def update_dataset(
     data: DatasetUpdate,
     user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ) -> DatasetResponse:
-    dataset = await ds_service.update_dataset(db, slug, user, data, _is_platform_admin(user))
+    dataset = await ds_service.update_dataset(
+        db, slug, user, data, _is_platform_admin(user), background_tasks
+    )
     return ds_service.serialize_dataset(dataset)
 
 

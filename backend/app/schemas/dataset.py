@@ -16,6 +16,7 @@ class DatasetStatus(StrEnum):
 class ResourceType(StrEnum):
     FILE = "file"
     URL = "url"
+    API = "api"
 
 
 class ResourceFormat(StrEnum):

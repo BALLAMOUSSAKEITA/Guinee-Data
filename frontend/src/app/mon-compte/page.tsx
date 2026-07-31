@@ -33,6 +33,9 @@ export default async function MonComptePage() {
           <Link href="/mon-compte/api" className="text-ember hover:underline">
             Clés API
           </Link>
+          <Link href="/mon-compte/webhooks" className="text-ember hover:underline">
+            Webhooks
+          </Link>
         </nav>
         <ProfileForm user={user} />
         <UserContributionsPanel data={contributions} />

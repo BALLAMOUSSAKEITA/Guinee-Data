@@ -2,6 +2,19 @@
 
 Toutes les modifications breaking de l'API publique sont documentées ici.
 
+## v1.2.0 (Sprint 16)
+
+### Ajouts
+
+- `GET /api/v1/datasets/{slug}/data` — données JSON paginées avec filtres colonne=valeur
+- Jeux catalogue API : `catalogue-organisations`, `catalogue-thematiques`, `catalogue-datasets`
+- Type ressource `api` pour proxy URL externe
+- CRUD `/api/v1/webhooks` avec signature HMAC-SHA256 (`X-DataGuinee-Signature`)
+- Événements : `dataset.published`, `dataset.updated`, `resource.updated`
+- UI `/mon-compte/webhooks` et doc `/developers/webhooks`
+
+---
+
 ## v1.1.0 (Sprint 14)
 
 ### Ajouts

@@ -6,9 +6,11 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
+from app.schemas.data_api import DatasetDataResponse
 from app.schemas.dataset import DatasetListResponse, DatasetResponse, ResourceResponse, ThemeResponse
 from app.schemas.organization import OrganizationListResponse, OrganizationResponse
 from app.services import catalog_service, dataset_service as ds_service
+from app.services import data_service
 from app.services import organization_service as org_service
 from app.services import resource_service as res_service
 from app.services.dcat_service import dataset_to_dcat
@@ -71,6 +73,21 @@ async def public_get_dataset(
         )
 
     return ds_service.serialize_dataset(dataset)
+
+
+@router.get("/datasets/{slug}/data", response_model=DatasetDataResponse)
+async def public_query_dataset_data(
+    slug: str,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=100),
+) -> DatasetDataResponse:
+    _check_api_version(request)
+    reserved = {"page", "page_size", "format"}
+    filters = {k: v for k, v in request.query_params.items() if k not in reserved}
+    result = await data_service.query_dataset_data(db, slug, page, page_size, filters)
+    return DatasetDataResponse(**result)
 
 
 @router.get("/datasets/{slug}/resources", response_model=list[ResourceResponse])

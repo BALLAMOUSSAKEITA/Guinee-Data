@@ -8,7 +8,7 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
 import { ResourceTable } from "@/components/catalog/ResourceTable";
 import { ViewTracker } from "@/components/catalog/ViewTracker";
 import { DatasetReusesSection } from "@/components/reuses/DatasetReusesSection";
-import { CommentsSection } from "@/components/community/CommentsSection";
+import { DatasetApiTab } from "@/components/catalog/DatasetApiTab";
 import { ReportModal } from "@/components/community/ReportModal";
 import { SubscribeButton } from "@/components/subscriptions/SubscribeButton";
 import { AuthUser } from "@/lib/auth";
@@ -28,7 +28,7 @@ function freqLabel(value: string | null): string {
 }
 
 export function DatasetDetail({ dataset, reuses = [], user = null, initialComments }: DatasetDetailProps) {
-  const [tab, setTab] = useState<"resources" | "schema" | "dictionary" | "discussions">("resources");
+  const [tab, setTab] = useState<"resources" | "schema" | "dictionary" | "discussions" | "api">("resources");
   const schema = dataset.schema as { columns?: { name: string; type: string }[] } | null;
   const dictionary = (dataset.data_dictionary ?? []) as {
     field: string;
@@ -100,14 +100,14 @@ export function DatasetDetail({ dataset, reuses = [], user = null, initialCommen
 
       <div className="mt-10 border-b border-mist">
         <div className="flex gap-4">
-          {(["resources", "schema", "dictionary", "discussions"] as const).map((t) => (
+          {(["resources", "schema", "dictionary", "api", "discussions"] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTab(t)}
               className={`border-b-2 px-2 pb-3 text-sm ${tab === t ? "border-ember text-graphite" : "border-transparent text-steel"}`}
             >
-              {t === "resources" ? "Ressources" : t === "schema" ? "Schéma" : t === "dictionary" ? "Dictionnaire" : "Discussions"}
+              {t === "resources" ? "Ressources" : t === "schema" ? "Schéma" : t === "dictionary" ? "Dictionnaire" : t === "api" ? "API" : "Discussions"}
             </button>
           ))}
         </div>
@@ -145,6 +145,7 @@ export function DatasetDetail({ dataset, reuses = [], user = null, initialCommen
             <p className="text-steel">Dictionnaire non renseigné.</p>
           )
         )}
+        {tab === "api" && <DatasetApiTab dataset={dataset} />}
         {tab === "discussions" && (
           <CommentsSection
             targetType="dataset"

@@ -268,6 +268,7 @@ async def update_dataset(
     user: User,
     data: DatasetUpdate,
     is_platform_admin: bool,
+    background_tasks=None,
 ) -> Dataset:
     dataset = await get_dataset(db, slug, user, is_platform_admin)
 
@@ -316,6 +317,12 @@ async def update_dataset(
     await db.commit()
     loaded = await _get_dataset_by_slug(db, slug)
     assert loaded is not None
+
+    if loaded.status == DatasetStatus.PUBLISHED.value and background_tasks is not None:
+        from app.services.webhook_service import dispatch_dataset_updated
+
+        await dispatch_dataset_updated(db, loaded, background_tasks)
+
     return loaded
 
 
@@ -470,6 +477,9 @@ async def add_resource_version(
         loaded = await _get_dataset_by_slug(db, slug)
         if loaded:
             await notify_dataset_updated(db, loaded, background_tasks, user.id)
+            from app.services.webhook_service import dispatch_resource_updated
+
+            await dispatch_resource_updated(db, loaded, resource_id, background_tasks)
 
     return version
 
@@ -546,6 +556,11 @@ async def approve_dataset(
         await notify_dataset_approved(
             db, creator.email, loaded.title, creator.id, background_tasks
         )
+
+    from app.services.webhook_service import dispatch_dataset_published
+
+    await dispatch_dataset_published(db, loaded, background_tasks)
+
     return loaded
 
 

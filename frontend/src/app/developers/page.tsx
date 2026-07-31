@@ -41,6 +41,11 @@ export default function DevelopersPage() {
                 SDK Python →
               </Link>
             </li>
+            <li>
+              <Link href="/developers/webhooks" className="text-ember hover:underline">
+                Webhooks →
+              </Link>
+            </li>
           </ul>
         </nav>
 
