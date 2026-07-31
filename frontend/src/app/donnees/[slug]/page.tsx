@@ -1,0 +1,55 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { DatasetDetail } from "@/components/catalog/DatasetDetail";
+import { Dataset } from "@/lib/datasets";
+
+async function getPublishedDataset(slug: string): Promise<Dataset | null> {
+  const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  const response = await fetch(`${base}/datasets/${slug}`, { cache: "no-store" });
+  if (!response.ok) return null;
+  const data = await response.json();
+  if (data.status !== "published") return null;
+  return data;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const dataset = await getPublishedDataset(slug);
+  if (!dataset) return { title: "Jeu de données introuvable" };
+
+  return {
+    title: dataset.title,
+    description: dataset.description.slice(0, 160),
+    openGraph: {
+      title: dataset.title,
+      description: dataset.description.slice(0, 160),
+      type: "website",
+      siteName: "Data Guinée",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: dataset.title,
+      description: dataset.description.slice(0, 160),
+    },
+  };
+}
+
+export default async function DatasetDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const dataset = await getPublishedDataset(slug);
+  if (!dataset) notFound();
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+      <DatasetDetail dataset={dataset} />
+    </div>
+  );
+}

@@ -1,9 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import client_ip
 from app.core.deps import CurrentUser, OptionalUser, RequireAdmin
 from app.core.permissions import RoleName
 from app.database import get_db
@@ -20,7 +22,9 @@ from app.schemas.dataset import (
     ResourceVersionResponse,
     ThemeResponse,
 )
+from app.schemas.resource import PreviewTableResponse
 from app.services import dataset_service as ds_service
+from app.services import resource_service as res_service
 
 router = APIRouter(prefix="/datasets", tags=["datasets"])
 meta_router = APIRouter(tags=["catalog"])
@@ -93,6 +97,39 @@ async def get_dataset(
     is_admin = _is_platform_admin(user) if user else False
     dataset = await ds_service.get_dataset(db, slug, user, is_admin)
     return ds_service.serialize_dataset(dataset)
+
+
+@router.post("/{slug}/view")
+async def record_dataset_view(
+    slug: str,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict[str, int]:
+    viewer_key = client_ip(request)
+    count = await res_service.record_view(db, slug, viewer_key)
+    return {"view_count": count}
+
+
+@router.get("/{slug}/resources/{resource_id}/download")
+async def download_resource(
+    slug: str,
+    resource_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    version_id: uuid.UUID | None = Query(None),
+) -> RedirectResponse:
+    url, _filename = await res_service.get_download_url(db, slug, resource_id, version_id)
+    return RedirectResponse(url=url, status_code=302)
+
+
+@router.get("/{slug}/resources/{resource_id}/preview", response_model=PreviewTableResponse)
+async def preview_resource(
+    slug: str,
+    resource_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    limit: int = Query(20, ge=1, le=50),
+) -> PreviewTableResponse:
+    data = await res_service.preview_resource(db, slug, resource_id, limit)
+    return PreviewTableResponse(**data)
 
 
 @router.patch("/{slug}", response_model=DatasetResponse)

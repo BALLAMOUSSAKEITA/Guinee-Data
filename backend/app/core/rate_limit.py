@@ -44,6 +44,10 @@ def _client_ip(request: Request) -> str:
     return "unknown"
 
 
+def client_ip(request: Request) -> str:
+    return _client_ip(request)
+
+
 def check_login_rate_limit(request: Request) -> None:
     key = f"login:{_client_ip(request)}"
     allowed = _login_limiter.is_allowed(

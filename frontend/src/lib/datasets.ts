@@ -58,6 +58,8 @@ export interface Dataset {
   view_count?: number;
   download_count?: number;
   resource_formats?: string[];
+  schema?: { columns?: { name: string; type: string }[] } | null;
+  data_dictionary?: { field: string; description: string; type: string; example: string }[] | null;
   resources: Resource[];
   created_at: string;
   updated_at: string;
