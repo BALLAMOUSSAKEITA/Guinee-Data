@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 from io import BytesIO
 
@@ -18,7 +19,12 @@ def get_s3_client():
     )
 
 
-async def upload_file(content: bytes, filename: str, content_type: str) -> str:
+def compute_sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+async def upload_file(content: bytes, filename: str, content_type: str) -> tuple[str, str]:
+    checksum = compute_sha256(content)
     key = f"uploads/{uuid.uuid4()}-{filename}"
     client = get_s3_client()
     client.upload_fileobj(
@@ -27,4 +33,5 @@ async def upload_file(content: bytes, filename: str, content_type: str) -> str:
         key,
         ExtraArgs={"ContentType": content_type},
     )
-    return f"{settings.s3_endpoint}/{settings.s3_bucket}/{key}"
+    url = f"{settings.s3_endpoint}/{settings.s3_bucket}/{key}"
+    return url, checksum

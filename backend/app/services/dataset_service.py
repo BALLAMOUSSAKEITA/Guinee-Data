@@ -1,0 +1,414 @@
+import uuid
+from urllib.parse import urlparse
+
+import httpx
+from fastapi import HTTPException
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.config import settings
+from app.models import Dataset, License, Organization, OrganizationMember, Resource, Theme, User
+from app.schemas.dataset import DatasetCreate, DatasetResponse, DatasetStatus, DatasetUpdate, ResourceResponse
+from app.schemas.organization import OrgMemberRole
+from app.services.storage_service import upload_file
+from app.utils.slug import unique_slug
+
+PUBLISH_ROLES = {OrgMemberRole.ORG_ADMIN.value, OrgMemberRole.CONTRIBUTOR.value}
+
+ALLOWED_FILE_FORMATS = {"csv", "json", "xlsx", "pdf", "geojson", "xml", "zip"}
+ALLOWED_MIME = {
+    "text/csv": "csv",
+    "application/json": "json",
+    "application/geo+json": "geojson",
+    "application/pdf": "pdf",
+    "application/xml": "xml",
+    "text/xml": "xml",
+    "application/zip": "zip",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+}
+
+
+def serialize_resource(resource: Resource) -> ResourceResponse:
+    return ResourceResponse(
+        id=resource.id,
+        title=resource.title,
+        description=resource.description,
+        format=resource.format,
+        size_bytes=resource.size_bytes,
+        storage_url=resource.storage_url,
+        external_url=resource.external_url,
+        checksum=resource.checksum,
+        resource_type=resource.resource_type,
+        created_at=resource.created_at,
+    )
+
+
+def serialize_dataset(dataset: Dataset) -> DatasetResponse:
+    return DatasetResponse(
+        id=dataset.id,
+        title=dataset.title,
+        slug=dataset.slug,
+        description=dataset.description,
+        keywords=list(dataset.keywords or []),
+        license_id=dataset.license_id,
+        license_name=dataset.license.name if dataset.license else None,
+        organization_id=dataset.organization_id,
+        organization_name=dataset.organization.name if dataset.organization else None,
+        organization_slug=dataset.organization.slug if dataset.organization else None,
+        theme_ids=[t.id for t in dataset.themes],
+        theme_names=[t.name for t in dataset.themes],
+        temporal_coverage_start=dataset.temporal_coverage_start,
+        temporal_coverage_end=dataset.temporal_coverage_end,
+        update_frequency=dataset.update_frequency,
+        status=dataset.status,
+        resources=[serialize_resource(r) for r in dataset.resources],
+        created_at=dataset.created_at,
+        updated_at=dataset.updated_at,
+    )
+
+
+async def _get_dataset_by_slug(db: AsyncSession, slug: str) -> Dataset | None:
+    result = await db.execute(
+        select(Dataset)
+        .options(
+            selectinload(Dataset.themes),
+            selectinload(Dataset.resources),
+            selectinload(Dataset.license),
+            selectinload(Dataset.organization),
+        )
+        .where(Dataset.slug == slug)
+    )
+    return result.scalar_one_or_none()
+
+
+async def _user_org_role(db: AsyncSession, user_id: uuid.UUID, org_id: uuid.UUID) -> str | None:
+    return await db.scalar(
+        select(OrganizationMember.role).where(
+            OrganizationMember.user_id == user_id,
+            OrganizationMember.organization_id == org_id,
+        )
+    )
+
+
+async def _ensure_can_publish(
+    db: AsyncSession, org_id: uuid.UUID, user: User, is_platform_admin: bool
+) -> None:
+    if is_platform_admin:
+        return
+    role = await _user_org_role(db, user.id, org_id)
+    if role not in PUBLISH_ROLES:
+        raise HTTPException(status_code=403, detail="Permissions insuffisantes pour publier")
+
+
+async def _dataset_total_size(db: AsyncSession, dataset_id: uuid.UUID) -> int:
+    total = await db.scalar(
+        select(func.coalesce(func.sum(Resource.size_bytes), 0)).where(
+            Resource.dataset_id == dataset_id
+        )
+    )
+    return int(total or 0)
+
+
+async def create_dataset(db: AsyncSession, user: User, data: DatasetCreate, is_platform_admin: bool) -> Dataset:
+    org = await db.get(Organization, data.organization_id)
+    if org is None or org.status != "active":
+        raise HTTPException(status_code=404, detail="Organisation introuvable")
+
+    await _ensure_can_publish(db, data.organization_id, user, is_platform_admin)
+
+    license_obj = await db.get(License, data.license_id)
+    if license_obj is None:
+        raise HTTPException(status_code=400, detail="Licence invalide")
+
+    themes = await db.scalars(select(Theme).where(Theme.id.in_(data.theme_ids)))
+    theme_list = list(themes.all())
+    if len(theme_list) != len(set(data.theme_ids)):
+        raise HTTPException(status_code=400, detail="Thématique invalide")
+
+    async def slug_exists(slug: str) -> bool:
+        return await db.scalar(select(Dataset.id).where(Dataset.slug == slug)) is not None
+
+    slug = await unique_slug(data.title, slug_exists)
+    dataset = Dataset(
+        title=data.title,
+        slug=slug,
+        description=data.description,
+        keywords=data.keywords,
+        license_id=data.license_id,
+        organization_id=data.organization_id,
+        temporal_coverage_start=data.temporal_coverage_start,
+        temporal_coverage_end=data.temporal_coverage_end,
+        update_frequency=data.update_frequency.value if data.update_frequency else None,
+        status=DatasetStatus.DRAFT.value,
+        themes=theme_list,
+    )
+    db.add(dataset)
+    await db.commit()
+    loaded = await _get_dataset_by_slug(db, slug)
+    assert loaded is not None
+    return loaded
+
+
+async def list_datasets(
+    db: AsyncSession,
+    page: int = 1,
+    page_size: int = 20,
+    q: str | None = None,
+    status: str | None = None,
+    organization_id: uuid.UUID | None = None,
+    user: User | None = None,
+    scope_mine: bool = False,
+    is_platform_admin: bool = False,
+) -> tuple[list[Dataset], int]:
+    filters = []
+
+    if scope_mine and user:
+        org_ids = await db.scalars(
+            select(OrganizationMember.organization_id).where(
+                OrganizationMember.user_id == user.id,
+                OrganizationMember.role.in_(list(PUBLISH_ROLES)),
+            )
+        )
+        user_org_ids = list(org_ids.all())
+        if not user_org_ids and not is_platform_admin:
+            return [], 0
+        if not is_platform_admin:
+            filters.append(Dataset.organization_id.in_(user_org_ids))
+    elif status == DatasetStatus.PUBLISHED.value or (status is None and not scope_mine):
+        filters.append(Dataset.status == DatasetStatus.PUBLISHED.value)
+    elif status:
+        filters.append(Dataset.status == status)
+
+    if organization_id:
+        filters.append(Dataset.organization_id == organization_id)
+
+    if q:
+        pattern = f"%{q}%"
+        filters.append(
+            or_(
+                Dataset.title.ilike(pattern),
+                Dataset.description.ilike(pattern),
+            )
+        )
+
+    count_q = select(func.count(Dataset.id))
+    if filters:
+        count_q = count_q.where(*filters)
+    total = await db.scalar(count_q) or 0
+
+    query = select(Dataset).options(
+        selectinload(Dataset.themes),
+        selectinload(Dataset.resources),
+        selectinload(Dataset.license),
+        selectinload(Dataset.organization),
+    )
+    if filters:
+        query = query.where(*filters)
+    result = await db.execute(
+        query.order_by(Dataset.updated_at.desc()).offset((page - 1) * page_size).limit(page_size)
+    )
+    return list(result.scalars().all()), total
+
+
+async def get_dataset(
+    db: AsyncSession, slug: str, user: User | None = None, is_platform_admin: bool = False
+) -> Dataset:
+    dataset = await _get_dataset_by_slug(db, slug)
+    if dataset is None:
+        raise HTTPException(status_code=404, detail="Jeu de données introuvable")
+
+    if dataset.status in (DatasetStatus.PUBLISHED.value,):
+        return dataset
+
+    if user is None:
+        raise HTTPException(status_code=404, detail="Jeu de données introuvable")
+
+    if is_platform_admin:
+        return dataset
+
+    role = await _user_org_role(db, user.id, dataset.organization_id)
+    if role in PUBLISH_ROLES:
+        return dataset
+
+    raise HTTPException(status_code=404, detail="Jeu de données introuvable")
+
+
+async def update_dataset(
+    db: AsyncSession,
+    slug: str,
+    user: User,
+    data: DatasetUpdate,
+    is_platform_admin: bool,
+) -> Dataset:
+    dataset = await get_dataset(db, slug, user, is_platform_admin)
+
+    if data.status == DatasetStatus.ARCHIVED:
+        if not is_platform_admin:
+            role = await _user_org_role(db, user.id, dataset.organization_id)
+            if role != OrgMemberRole.ORG_ADMIN.value:
+                raise HTTPException(status_code=403, detail="Seul un org_admin peut archiver")
+        dataset.status = DatasetStatus.ARCHIVED.value
+    elif data.status and is_platform_admin:
+        dataset.status = data.status.value
+
+    if data.title is not None:
+        dataset.title = data.title
+    if data.description is not None:
+        dataset.description = data.description
+    if data.keywords is not None:
+        dataset.keywords = data.keywords
+    if data.license_id is not None:
+        license_obj = await db.get(License, data.license_id)
+        if license_obj is None:
+            raise HTTPException(status_code=400, detail="Licence invalide")
+        dataset.license_id = data.license_id
+    if data.theme_ids is not None:
+        themes = await db.scalars(select(Theme).where(Theme.id.in_(data.theme_ids)))
+        theme_list = list(themes.all())
+        if len(theme_list) != len(set(data.theme_ids)):
+            raise HTTPException(status_code=400, detail="Thématique invalide")
+        dataset.themes = theme_list
+    if data.temporal_coverage_start is not None:
+        dataset.temporal_coverage_start = data.temporal_coverage_start
+    if data.temporal_coverage_end is not None:
+        dataset.temporal_coverage_end = data.temporal_coverage_end
+    if data.update_frequency is not None:
+        dataset.update_frequency = data.update_frequency.value
+
+    await db.commit()
+    loaded = await _get_dataset_by_slug(db, slug)
+    assert loaded is not None
+    return loaded
+
+
+async def archive_dataset(
+    db: AsyncSession, slug: str, user: User, is_platform_admin: bool
+) -> None:
+    await update_dataset(
+        db,
+        slug,
+        user,
+        DatasetUpdate(status=DatasetStatus.ARCHIVED),
+        is_platform_admin,
+    )
+
+
+def _detect_format(filename: str, content_type: str | None) -> str:
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext in ALLOWED_FILE_FORMATS:
+        return ext
+    if content_type and content_type in ALLOWED_MIME:
+        return ALLOWED_MIME[content_type]
+    raise HTTPException(status_code=400, detail="Format non supporté")
+
+
+async def add_file_resource(
+    db: AsyncSession,
+    slug: str,
+    user: User,
+    title: str,
+    description: str | None,
+    content: bytes,
+    filename: str,
+    content_type: str | None,
+    is_platform_admin: bool,
+) -> Resource:
+    dataset = await get_dataset(db, slug, user, is_platform_admin)
+    await _ensure_can_publish(db, dataset.organization_id, user, is_platform_admin)
+
+    max_file = settings.max_resource_size_mb * 1024 * 1024
+    if len(content) > max_file:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Fichier trop volumineux (max {settings.max_resource_size_mb} Mo)",
+        )
+
+    current_size = await _dataset_total_size(db, dataset.id)
+    max_dataset = settings.max_dataset_size_mb * 1024 * 1024
+    if current_size + len(content) > max_dataset:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Limite du jeu de données dépassée (max {settings.max_dataset_size_mb} Mo)",
+        )
+
+    fmt = _detect_format(filename, content_type)
+    url, checksum = await upload_file(content, filename, content_type or "application/octet-stream")
+
+    resource = Resource(
+        dataset_id=dataset.id,
+        title=title,
+        description=description,
+        format=fmt,
+        size_bytes=len(content),
+        storage_url=url,
+        checksum=checksum,
+        resource_type="file",
+    )
+    db.add(resource)
+    await db.commit()
+    await db.refresh(resource)
+    return resource
+
+
+async def add_url_resource(
+    db: AsyncSession,
+    slug: str,
+    user: User,
+    title: str,
+    description: str | None,
+    url: str,
+    fmt: str,
+    is_platform_admin: bool,
+    verify_url: bool = True,
+) -> Resource:
+    dataset = await get_dataset(db, slug, user, is_platform_admin)
+    await _ensure_can_publish(db, dataset.organization_id, user, is_platform_admin)
+
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise HTTPException(status_code=400, detail="URL invalide")
+
+    if verify_url:
+        try:
+            async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+                response = await client.head(url)
+                if response.status_code >= 400:
+                    raise HTTPException(status_code=400, detail="URL inaccessible")
+        except HTTPException:
+            raise
+        except httpx.HTTPError:
+            raise HTTPException(status_code=400, detail="URL inaccessible") from None
+
+    resource = Resource(
+        dataset_id=dataset.id,
+        title=title,
+        description=description,
+        format=fmt.lower(),
+        external_url=url,
+        resource_type="url",
+    )
+    db.add(resource)
+    await db.commit()
+    await db.refresh(resource)
+    return resource
+
+
+async def list_themes(db: AsyncSession) -> list[Theme]:
+    result = await db.scalars(select(Theme).order_by(Theme.name))
+    return list(result.all())
+
+
+async def list_licenses(db: AsyncSession) -> list[License]:
+    result = await db.scalars(select(License).order_by(License.name))
+    return list(result.all())
+
+
+async def count_org_datasets(db: AsyncSession, org_id: uuid.UUID) -> int:
+    count = await db.scalar(
+        select(func.count(Dataset.id)).where(
+            Dataset.organization_id == org_id,
+            Dataset.status == DatasetStatus.PUBLISHED.value,
+        )
+    )
+    return int(count or 0)

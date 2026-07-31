@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.core.security import hash_password
 from app.database import async_session
-from app.models import Role, Theme, User, UserRole
+from app.models import License, Role, Theme, User, UserRole
 
 ROLES = [
     ("admin", "Administrateur plateforme"),
@@ -25,6 +25,33 @@ THEMES = [
     ("Gouvernance", "gouvernance", "Transparence et administration publique"),
 ]
 
+LICENSES = [
+    (
+        "Licence Ouverte Etalab 2.0",
+        "etalab-2.0",
+        "https://www.etalab.gouv.fr/licence-ouverte-open-licence",
+        "Licence ouverte du gouvernement français, adaptée pour la Guinée",
+    ),
+    (
+        "Creative Commons BY 4.0",
+        "cc-by-4.0",
+        "https://creativecommons.org/licenses/by/4.0/",
+        "Attribution internationale 4.0",
+    ),
+    (
+        "Creative Commons BY-SA 4.0",
+        "cc-by-sa-4.0",
+        "https://creativecommons.org/licenses/by-sa/4.0/",
+        "Attribution — Partage dans les mêmes conditions 4.0",
+    ),
+    (
+        "Domaine public",
+        "public-domain",
+        None,
+        "Données librement réutilisables sans restriction",
+    ),
+]
+
 ADMIN_EMAIL = "admin@data.gouv.gn"
 ADMIN_PASSWORD = "admin123!"
 
@@ -40,6 +67,11 @@ async def seed() -> None:
             exists = await session.scalar(select(Theme).where(Theme.slug == slug))
             if not exists:
                 session.add(Theme(name=name, slug=slug, description=description))
+
+        for name, slug, url, description in LICENSES:
+            exists = await session.scalar(select(License).where(License.slug == slug))
+            if not exists:
+                session.add(License(name=name, slug=slug, url=url, description=description))
 
         admin = await session.scalar(select(User).where(User.email == ADMIN_EMAIL))
         if not admin:

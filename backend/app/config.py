@@ -27,5 +27,8 @@ class Settings(BaseSettings):
     login_rate_limit: int = 5
     login_rate_window_seconds: int = 900
 
+    max_resource_size_mb: int = 100
+    max_dataset_size_mb: int = 500
+
 
 settings = Settings()

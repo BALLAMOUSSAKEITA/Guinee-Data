@@ -95,7 +95,7 @@ async def upload_logo(
 
         raise HTTPException(status_code=400, detail="Fichier trop volumineux (max 2 Mo)")
 
-    url = await upload_file(content, file.filename or "logo", file.content_type or "image/png")
+    url, _checksum = await upload_file(content, file.filename or "logo", file.content_type or "image/png")
     org = await org_service.set_organization_logo(db, org_id, user, url, _is_platform_admin(user))
     return org_service.serialize_org(org)
 

@@ -53,6 +53,11 @@ export function AuthActions() {
           {displayName(user)}
         </Button>
       </Link>
+      <Link href="/producteur/jeux">
+        <Button variant="ghost" size="sm">
+          Producteur
+        </Button>
+      </Link>
       {isAdmin(user) && (
         <Link href="/admin/utilisateurs">
           <Button variant="outline" size="sm">

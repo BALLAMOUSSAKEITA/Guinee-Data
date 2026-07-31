@@ -6,7 +6,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.api.v1 import auth, health, organizations, users
+from app.api.v1 import auth, datasets, health, organizations, users
 from app.api.v1.admin import organizations as admin_organizations
 from app.api.v1.admin import users as admin_users
 from app.config import settings
@@ -51,6 +51,8 @@ app.include_router(health.router)
 app.include_router(auth.router, prefix="/auth", tags=["auth"])
 app.include_router(users.router, prefix="/users", tags=["users"])
 app.include_router(organizations.router)
+app.include_router(datasets.router)
+app.include_router(datasets.meta_router)
 app.include_router(admin_users.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_organizations.router, prefix="/admin", tags=["admin"])
 

@@ -54,6 +54,18 @@ async def get_current_user(
     return user
 
 
+async def get_optional_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> User | None:
+    if credentials is None:
+        return None
+    try:
+        return await get_current_user(credentials, db)
+    except HTTPException:
+        return None
+
+
 def require_roles(*roles: RoleName):
     allowed = {role.value for role in roles}
 
@@ -72,4 +84,5 @@ def require_roles(*roles: RoleName):
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
 RequireAdmin = Annotated[User, Depends(require_roles(RoleName.ADMIN))]

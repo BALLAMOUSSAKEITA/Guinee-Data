@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { AUTH_COOKIES } from "@/lib/auth";
 
-const protectedPaths = ["/mon-compte", "/admin", "/organisations/nouvelle"];
+const protectedPaths = ["/mon-compte", "/admin", "/organisations/nouvelle", "/producteur"];
 const authPaths = ["/connexion", "/inscription"];
 
 function isOrgProtectedPath(pathname: string): boolean {
@@ -39,6 +39,7 @@ export const config = {
   matcher: [
     "/mon-compte/:path*",
     "/admin/:path*",
+    "/producteur/:path*",
     "/connexion",
     "/inscription",
     "/organisations/nouvelle",
