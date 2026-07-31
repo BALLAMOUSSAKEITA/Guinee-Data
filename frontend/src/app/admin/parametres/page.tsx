@@ -10,6 +10,12 @@ async function getSettings() {
       welcome_text: "",
       support_email: "support@data.gouv.gn",
       logo_url: null,
+      legal_notice: "",
+      privacy_policy: "",
+      max_upload_mb: 50,
+      blocked_words: [],
+      maintenance_mode: false,
+      maintenance_message: "",
     };
   }
   return response.json();

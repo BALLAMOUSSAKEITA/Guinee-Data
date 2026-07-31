@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Organization, orgTypeLabel } from "@/lib/organizations";
 import { getCurrentUser } from "@/lib/api-server";
+import { CertifiedBadge } from "@/components/organizations/CertifiedBadge";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
@@ -43,6 +44,7 @@ export default async function OrganisationDetailPage({
           <h1 className="font-display text-4xl text-graphite">{org.name}</h1>
           <div className="mt-3 flex flex-wrap gap-2">
             <Badge variant="ember">{orgTypeLabel(org.org_type)}</Badge>
+            {org.certified && <CertifiedBadge />}
             <Badge variant="outline">{org.dataset_count} jeux de données</Badge>
             <Badge variant="outline">{org.member_count} membres</Badge>
           </div>

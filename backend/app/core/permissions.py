@@ -22,6 +22,9 @@ ROLE_PERMISSIONS: dict[RoleName, set[str]] = {
         "publication:crud_all",
         "admin:crud",
         "moderation:manage",
+        "moderate_comments",
+        "validate_datasets",
+        "manage_users",
     },
 }
 

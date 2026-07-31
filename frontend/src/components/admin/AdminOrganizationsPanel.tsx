@@ -65,6 +65,22 @@ export function AdminOrganizationsPanel({ initialData }: AdminOrganizationsPanel
     router.refresh();
   }
 
+  async function handleCertify(orgId: string) {
+    setLoadingId(orgId);
+    setError("");
+    const response = await fetch(`/api/admin/organizations/${orgId}/certify`, { method: "POST" });
+    if (!response.ok) {
+      const data = await response.json();
+      setError(data.detail ?? "Erreur");
+      setLoadingId(null);
+      return;
+    }
+    const updated = await response.json();
+    setItems((prev) => prev.map((o) => (o.id === orgId ? updated : o)));
+    setLoadingId(null);
+    router.refresh();
+  }
+
   return (
     <div>
       <h1 className="font-display text-3xl text-graphite">Organisations</h1>
@@ -86,6 +102,17 @@ export function AdminOrganizationsPanel({ initialData }: AdminOrganizationsPanel
               </div>
               <div className="flex items-center gap-3">
                 <Badge variant={org.status === "active" ? "ember" : "outline"}>{org.status}</Badge>
+                {org.certified && <Badge variant="ember">Certifiée</Badge>}
+                {org.status === "active" && !org.certified && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={loadingId === org.id}
+                    onClick={() => handleCertify(org.id)}
+                  >
+                    Certifier
+                  </Button>
+                )}
                 {org.status === "active" ? (
                   <Button
                     variant="outline"

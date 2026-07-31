@@ -133,6 +133,7 @@ class DatasetResponse(BaseModel):
     organization_id: uuid.UUID
     organization_name: str | None = None
     organization_slug: str | None = None
+    organization_certified: bool = False
     theme_ids: list[int] = []
     theme_names: list[str] = []
     temporal_coverage_start: date | None

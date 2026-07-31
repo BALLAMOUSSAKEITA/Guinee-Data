@@ -72,6 +72,7 @@ def serialize_dataset(dataset: Dataset) -> DatasetResponse:
         organization_id=dataset.organization_id,
         organization_name=dataset.organization.name if dataset.organization else None,
         organization_slug=dataset.organization.slug if dataset.organization else None,
+        organization_certified=dataset.organization.certified if dataset.organization else False,
         theme_ids=[t.id for t in dataset.themes],
         theme_names=[t.name for t in dataset.themes],
         temporal_coverage_start=dataset.temporal_coverage_start,
@@ -498,6 +499,15 @@ async def approve_dataset(db: AsyncSession, slug: str) -> Dataset:
     from app.services.audit_service import log_audit
 
     await log_audit(db, dataset.id, None, "approved", "Jeu publié")
+    from app.services.platform_audit_service import log_platform_audit
+
+    await log_platform_audit(
+        db,
+        action="dataset_approved",
+        resource_type="dataset",
+        resource_id=dataset.id,
+        details={"slug": dataset.slug, "title": dataset.title},
+    )
     await db.commit()
 
     from app.services.notification_service import notify_dataset_approved

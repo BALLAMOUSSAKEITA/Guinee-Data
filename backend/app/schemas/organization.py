@@ -48,6 +48,8 @@ class OrganizationResponse(BaseModel):
     website: str | None
     org_type: str | None
     status: str
+    certified: bool = False
+    certified_at: datetime | None = None
     dataset_count: int = 0
     member_count: int = 0
     created_at: datetime

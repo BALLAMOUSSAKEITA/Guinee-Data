@@ -26,15 +26,34 @@ DEFAULT_SETTINGS = {
     "welcome_text": "La plateforme des données publiques de la République de Guinée",
     "support_email": "support@data.gouv.gn",
     "logo_url": None,
+    "legal_notice": "",
+    "privacy_policy": "",
+    "max_upload_mb": 50,
+    "blocked_words": ["spam", "viagra", "casino"],
+    "maintenance_mode": False,
+    "maintenance_message": "La plateforme est en maintenance. Revenez bientôt.",
 }
 
 
+_settings_cache: dict | None = None
+
+
+def invalidate_settings_cache() -> None:
+    global _settings_cache
+    _settings_cache = None
+
+
 async def _get_settings(db: AsyncSession) -> dict:
+    global _settings_cache
+    if _settings_cache is not None:
+        return dict(_settings_cache)
     result = await db.scalars(select(PlatformSetting))
     settings = dict(DEFAULT_SETTINGS)
     for row in result.all():
-        settings[row.key] = row.value.get("v") if isinstance(row.value, dict) else row.value
-    return settings
+        val = row.value.get("v") if isinstance(row.value, dict) else row.value
+        settings[row.key] = val
+    _settings_cache = settings
+    return dict(settings)
 
 
 @catalog_router.get("/themes", response_model=list[ThemeResponse])
@@ -162,5 +181,9 @@ async def update_platform_settings(
         else:
             db.add(PlatformSetting(key=key, value={"v": value}))
     await db.commit()
+    invalidate_settings_cache()
+    from app.services.stats_service import _CACHE as stats_cache
+
+    stats_cache.clear()
     settings = await _get_settings(db)
     return PlatformSettingsResponse(**settings)

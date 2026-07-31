@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import HTTPException
 from sqlalchemy import func, or_, select
@@ -28,6 +29,8 @@ def serialize_org(org: Organization, dataset_count: int = 0) -> OrganizationResp
         website=org.website,
         org_type=org.org_type,
         status=org.status,
+        certified=org.certified,
+        certified_at=org.certified_at,
         dataset_count=dataset_count,
         member_count=len(org.members),
         created_at=org.created_at,
@@ -189,6 +192,28 @@ async def suspend_organization(db: AsyncSession, org_id: uuid.UUID) -> None:
         raise HTTPException(status_code=404, detail="Organisation introuvable")
     org.status = OrgStatus.SUSPENDED.value
     await db.commit()
+
+
+async def certify_organization(db: AsyncSession, org_id: uuid.UUID, admin: User) -> Organization:
+    org = await _get_org_by_id(db, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="Organisation introuvable")
+    org.certified = True
+    org.certified_at = datetime.now(timezone.utc)
+    from app.services.platform_audit_service import log_platform_audit
+
+    await log_platform_audit(
+        db,
+        action="organization_certified",
+        resource_type="organization",
+        resource_id=org.id,
+        user_id=admin.id,
+        details={"name": org.name},
+    )
+    await db.commit()
+    loaded = await _get_org_by_id(db, org_id)
+    assert loaded is not None
+    return loaded
 
 
 async def add_member(

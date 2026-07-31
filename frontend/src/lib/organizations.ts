@@ -7,6 +7,8 @@ export interface Organization {
   website: string | null;
   org_type: string | null;
   status: string;
+  certified?: boolean;
+  certified_at?: string | null;
   dataset_count: number;
   member_count: number;
   created_at: string;

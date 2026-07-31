@@ -58,6 +58,12 @@ class PlatformSettingsResponse(BaseModel):
     welcome_text: str
     support_email: str
     logo_url: str | None = None
+    legal_notice: str = ""
+    privacy_policy: str = ""
+    max_upload_mb: int = 50
+    blocked_words: list[str] = []
+    maintenance_mode: bool = False
+    maintenance_message: str = ""
 
 
 class PlatformSettingsUpdate(BaseModel):
@@ -65,6 +71,12 @@ class PlatformSettingsUpdate(BaseModel):
     welcome_text: str | None = None
     support_email: str | None = None
     logo_url: str | None = None
+    legal_notice: str | None = None
+    privacy_policy: str | None = None
+    max_upload_mb: int | None = None
+    blocked_words: list[str] | None = None
+    maintenance_mode: bool | None = None
+    maintenance_message: str | None = None
 
 
 class RequestChangesRequest(BaseModel):

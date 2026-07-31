@@ -48,6 +48,7 @@ export interface Dataset {
   organization_id: string;
   organization_name: string | null;
   organization_slug: string | null;
+  organization_certified?: boolean;
   theme_ids: number[];
   theme_names: string[];
   temporal_coverage_start: string | null;

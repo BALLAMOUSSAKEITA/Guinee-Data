@@ -50,3 +50,13 @@ async def admin_suspend_organization(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> None:
     await org_service.suspend_organization(db, org_id)
+
+
+@router.post("/organizations/{org_id}/certify", response_model=OrganizationResponse)
+async def certify_organization(
+    org_id: uuid.UUID,
+    admin: RequireAdmin,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> OrganizationResponse:
+    org = await org_service.certify_organization(db, org_id, admin)
+    return org_service.serialize_org(org)
