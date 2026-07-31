@@ -35,6 +35,7 @@ export interface ResourceVersion {
   size_bytes: number;
   changelog: string | null;
   created_at: string;
+  created_by_name?: string | null;
 }
 
 export interface Dataset {
@@ -63,6 +64,8 @@ export interface Dataset {
   schema?: { columns?: { name: string; type: string }[] } | null;
   data_dictionary?: { field: string; description: string; type: string; example: string }[] | null;
   resources: Resource[];
+  bbox?: number[] | null;
+  scheduled_publish_at?: string | null;
   created_at: string;
   updated_at: string;
 }

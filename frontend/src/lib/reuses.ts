@@ -20,6 +20,8 @@ export interface Reuse {
     last_name: string | null;
   } | null;
   datasets: { id: string; title: string; slug: string }[];
+  like_count?: number;
+  liked_by_user?: boolean;
 }
 
 export interface ReuseList {

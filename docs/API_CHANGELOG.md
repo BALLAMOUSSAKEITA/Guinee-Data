@@ -2,6 +2,27 @@
 
 Toutes les modifications breaking de l'API publique sont documentées ici.
 
+## v1.3.0 (Sprint 17)
+
+### Ajouts
+
+- `GET /catalog/datasets?bbox=lon_min,lat_min,lon_max,lat_max` — filtre spatial PostGIS
+- `GET /catalog/geo-datasets` — marqueurs cartographiques des jeux géolocalisés
+- `GET /geo/regions` — contours administratifs Guinée (GeoJSON)
+- Extraction automatique bbox à l'upload GeoJSON
+- `POST /reuses/{slug}/like` — liker / unliker une réutilisation (auth)
+- Tri galerie réutilisations : `sort=popular|recent`
+- Champ `scheduled_publish_at` sur les jeux — publication automatique planifiée
+- Historique versions public avec métadonnées auteur
+- Dashboard admin `GET /admin/analytics/advanced` — entonnoir, top recherches, heatmap
+
+### Notes
+
+- Analytics : IP hashée (SHA-256), pas de PII
+- Bbox jeu exposée dans `DatasetResponse.bbox`
+
+---
+
 ## v1.2.0 (Sprint 16)
 
 ### Ajouts

@@ -6,7 +6,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.api.v1 import auth, catalog, comments, datasets, export, health, notifications, organizations, producer, public_api, reports, reuses, stats, subscriptions, users, webhooks
+from app.api.v1 import auth, catalog, comments, datasets, export, geo, health, notifications, organizations, producer, public_api, reports, reuses, stats, subscriptions, users, webhooks
+from app.api.v1.admin import analytics as admin_analytics
 from app.api.v1.admin import api_usage as admin_api_usage
 from app.api.v1.admin import webhooks as admin_webhooks
 from app.api.v1.admin import catalog as admin_catalog
@@ -35,7 +36,17 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    import asyncio
+
+    from app.services.scheduler_service import run_scheduler_loop
+
+    task = asyncio.create_task(run_scheduler_loop())
     yield
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
 
 
 app = FastAPI(
@@ -65,6 +76,7 @@ app.include_router(organizations.router)
 app.include_router(datasets.router)
 app.include_router(datasets.meta_router)
 app.include_router(catalog.router)
+app.include_router(geo.router)
 app.include_router(stats.router)
 app.include_router(reuses.router)
 app.include_router(comments.router)
@@ -81,6 +93,7 @@ app.include_router(admin_reuses.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_moderation.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_api_usage.router, prefix="/admin", tags=["admin"])
 app.include_router(admin_webhooks.router, prefix="/admin", tags=["admin"])
+app.include_router(admin_analytics.router, prefix="/admin", tags=["admin"])
 
 public_api_app = FastAPI(
     title="Data Guinée Public API",

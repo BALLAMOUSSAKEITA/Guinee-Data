@@ -6,6 +6,7 @@ import { Reuse } from "@/lib/reuses";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
 import { ResourceTable } from "@/components/catalog/ResourceTable";
+import { ResourceVersionTimeline } from "@/components/catalog/ResourceVersionTimeline";
 import { ViewTracker } from "@/components/catalog/ViewTracker";
 import { DatasetReusesSection } from "@/components/reuses/DatasetReusesSection";
 import { DatasetApiTab } from "@/components/catalog/DatasetApiTab";
@@ -114,7 +115,12 @@ export function DatasetDetail({ dataset, reuses = [], user = null, initialCommen
       </div>
 
       <div className="mt-6">
-        {tab === "resources" && <ResourceTable slug={dataset.slug} resources={dataset.resources} />}
+        {tab === "resources" && (
+          <>
+            <ResourceTable slug={dataset.slug} resources={dataset.resources} />
+            <ResourceVersionTimeline slug={dataset.slug} resources={dataset.resources} />
+          </>
+        )}
         {tab === "schema" && (
           schema?.columns?.length ? (
             <table className="w-full text-sm">

@@ -3,6 +3,7 @@ import { DatasetList } from "@/lib/datasets";
 import { CatalogFacets } from "@/lib/catalog";
 import { DatasetCard } from "@/components/catalog/DatasetCard";
 import { CatalogPagination, CatalogSidebar } from "@/components/catalog/CatalogFilters";
+import { CatalogMap } from "@/components/catalog/CatalogMap";
 import { SearchBar } from "@/components/catalog/SearchBar";
 import { Badge } from "@/components/ui/Badge";
 
@@ -35,6 +36,7 @@ export default async function DonneesPage({
     updated_since?: string;
     sort?: string;
     page?: string;
+    bbox?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -46,6 +48,7 @@ export default async function DonneesPage({
   if (sp.theme) apiParams.set("theme", sp.theme);
   if (sp.format) apiParams.set("format", sp.format);
   if (sp.updated_since) apiParams.set("updated_since", sp.updated_since);
+  if (sp.bbox) apiParams.set("bbox", sp.bbox);
   apiParams.set("sort", sp.sort ?? (q ? "relevance" : "updated_at"));
   apiParams.set("page", String(page));
 
@@ -80,6 +83,9 @@ export default async function DonneesPage({
         </Suspense>
 
         <div className="lg:col-span-3">
+          <Suspense fallback={null}>
+            <CatalogMap />
+          </Suspense>
           {data.items.length === 0 ? (
             <p className="text-steel">Aucun jeu de données ne correspond à votre recherche.</p>
           ) : (

@@ -34,6 +34,7 @@ async def search_catalog(
     resource_format: str | None = None,
     updated_since: str | None = None,
     sort: str = "updated_at",
+    bbox: str | None = None,
 ) -> tuple[list[Dataset], int]:
     filters = [Dataset.status == DatasetStatus.PUBLISHED.value]
 
@@ -61,6 +62,35 @@ async def search_catalog(
         delta = deltas.get(updated_since)
         if delta:
             filters.append(Dataset.updated_at >= now - delta)
+
+    bbox_params: dict | None = None
+    if bbox and bbox.strip():
+        from app.utils.geo import parse_bbox_param
+
+        try:
+            lon_min, lat_min, lon_max, lat_max = parse_bbox_param(bbox)
+        except ValueError as exc:
+            from fastapi import HTTPException
+
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        bbox_params = {
+            "lon_min": lon_min,
+            "lat_min": lat_min,
+            "lon_max": lon_max,
+            "lat_max": lat_max,
+        }
+        filters.append(
+            text("""
+                datasets.bbox_min_lon IS NOT NULL AND
+                ST_Intersects(
+                    ST_MakeEnvelope(:lon_min, :lat_min, :lon_max, :lat_max, 4326),
+                    ST_MakeEnvelope(
+                        datasets.bbox_min_lon, datasets.bbox_min_lat,
+                        datasets.bbox_max_lon, datasets.bbox_max_lat, 4326
+                    )
+                )
+            """).bindparams(**bbox_params)
+        )
 
     rank_expr = None
     if q and q.strip():
@@ -156,3 +186,23 @@ async def get_catalog_stats(db: AsyncSession) -> dict:
         "downloads": int(downloads or 0),
         "views": int(views or 0),
     }
+
+
+async def get_geo_datasets(db: AsyncSession) -> list[dict]:
+    result = await db.execute(
+        select(Dataset.slug, Dataset.title, Dataset.bbox_min_lon, Dataset.bbox_min_lat, Dataset.bbox_max_lon, Dataset.bbox_max_lat)
+        .where(
+            Dataset.status == DatasetStatus.PUBLISHED.value,
+            Dataset.bbox_min_lon.isnot(None),
+        )
+    )
+    items = []
+    for row in result.all():
+        items.append(
+            {
+                "slug": row.slug,
+                "title": row.title,
+                "bbox": [row.bbox_min_lon, row.bbox_min_lat, row.bbox_max_lon, row.bbox_max_lat],
+            }
+        )
+    return items

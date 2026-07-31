@@ -31,6 +31,15 @@ ALLOWED_MIME = {
 }
 
 
+def _version_author_name(version: ResourceVersion) -> str | None:
+    creator = getattr(version, "creator", None)
+    if creator is None:
+        return None
+    parts = [creator.first_name, creator.last_name]
+    name = " ".join(p for p in parts if p)
+    return name or creator.email
+
+
 def serialize_resource(resource: Resource) -> ResourceResponse:
     from app.schemas.dataset import ResourceVersionResponse
 
@@ -54,10 +63,17 @@ def serialize_resource(resource: Resource) -> ResourceResponse:
                 size_bytes=v.size_bytes,
                 changelog=v.changelog,
                 created_at=v.created_at,
+                created_by_name=_version_author_name(v),
             )
             for v in sorted(resource.versions, key=lambda x: x.version_number, reverse=True)
         ],
     )
+
+
+def _dataset_bbox(dataset: Dataset) -> list[float] | None:
+    if dataset.bbox_min_lon is None:
+        return None
+    return [dataset.bbox_min_lon, dataset.bbox_min_lat, dataset.bbox_max_lon, dataset.bbox_max_lat]
 
 
 def serialize_dataset(dataset: Dataset) -> DatasetResponse:
@@ -85,6 +101,8 @@ def serialize_dataset(dataset: Dataset) -> DatasetResponse:
         submitted_at=dataset.submitted_at,
         view_count=dataset.view_count,
         download_count=dataset.download_count,
+        bbox=_dataset_bbox(dataset),
+        scheduled_publish_at=dataset.scheduled_publish_at,
         resource_formats=sorted({r.format for r in dataset.resources}),
         resources=[serialize_resource(r) for r in dataset.resources],
         created_at=dataset.created_at,
@@ -97,7 +115,7 @@ async def _get_dataset_by_slug(db: AsyncSession, slug: str) -> Dataset | None:
         select(Dataset)
         .options(
             selectinload(Dataset.themes),
-            selectinload(Dataset.resources).selectinload(Resource.versions),
+            selectinload(Dataset.resources).selectinload(Resource.versions).selectinload(ResourceVersion.creator),
             selectinload(Dataset.license),
             selectinload(Dataset.organization),
         )
@@ -308,6 +326,8 @@ async def update_dataset(
         dataset.schema = data.data_schema
     if data.data_dictionary is not None:
         dataset.data_dictionary = data.data_dictionary
+    if data.scheduled_publish_at is not None:
+        dataset.scheduled_publish_at = data.scheduled_publish_at
 
     from app.services.audit_service import log_audit
     from app.services.catalog_service import update_search_vector
@@ -410,6 +430,16 @@ async def add_file_resource(
         if not dataset.data_dictionary:
             dataset.data_dictionary = csv_to_data_dictionary(detected)
 
+    if fmt == "geojson":
+        from app.utils.geo import extract_bbox_from_geojson, merge_bbox
+
+        new_bbox = extract_bbox_from_geojson(content)
+        if new_bbox:
+            existing = _dataset_bbox(dataset)
+            existing_tuple = tuple(existing) if existing else None
+            merged = merge_bbox(existing_tuple, new_bbox)
+            dataset.bbox_min_lon, dataset.bbox_min_lat, dataset.bbox_max_lon, dataset.bbox_max_lat = merged
+
     await db.commit()
     await db.refresh(resource)
     return resource
@@ -467,6 +497,16 @@ async def add_resource_version(
         dataset.schema = detected
         if not dataset.data_dictionary:
             dataset.data_dictionary = csv_to_data_dictionary(detected)
+
+    if fmt == "geojson":
+        from app.utils.geo import extract_bbox_from_geojson, merge_bbox
+
+        new_bbox = extract_bbox_from_geojson(content)
+        if new_bbox:
+            existing = _dataset_bbox(dataset)
+            existing_tuple = tuple(existing) if existing else None
+            merged = merge_bbox(existing_tuple, new_bbox)
+            dataset.bbox_min_lon, dataset.bbox_min_lat, dataset.bbox_max_lon, dataset.bbox_max_lat = merged
 
     await db.commit()
     await db.refresh(version)

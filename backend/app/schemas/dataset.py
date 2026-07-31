@@ -65,6 +65,7 @@ class ResourceVersionResponse(BaseModel):
     size_bytes: int
     changelog: str | None
     created_at: datetime
+    created_by_name: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -117,6 +118,7 @@ class DatasetUpdate(BaseModel):
     status: DatasetStatus | None = None
     data_schema: dict | None = None
     data_dictionary: list[dict] | None = None
+    scheduled_publish_at: datetime | None = None
 
 
 class DatasetRejectRequest(BaseModel):
@@ -147,6 +149,8 @@ class DatasetResponse(BaseModel):
     submitted_at: datetime | None = None
     view_count: int = 0
     download_count: int = 0
+    bbox: list[float] | None = None
+    scheduled_publish_at: datetime | None = None
     resource_formats: list[str] = []
     resources: list[ResourceResponse] = []
     created_at: datetime

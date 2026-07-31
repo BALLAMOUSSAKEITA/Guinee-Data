@@ -16,12 +16,14 @@ export function ReuseGallery({ initialData }: ReuseGalleryProps) {
   const searchParams = useSearchParams();
   const [q, setQ] = useState(searchParams.get("q") ?? "");
   const [type, setType] = useState(searchParams.get("type") ?? "");
+  const [sort, setSort] = useState(searchParams.get("sort") ?? "recent");
 
   function applyFilters(e?: React.FormEvent) {
     e?.preventDefault();
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
     if (type) params.set("type", type);
+    if (sort && sort !== "recent") params.set("sort", sort);
     router.push(`/reutilisations?${params.toString()}`);
   }
 
@@ -60,6 +62,17 @@ export function ReuseGallery({ initialData }: ReuseGalleryProps) {
             {REUSE_TYPES.map((t) => (
               <option key={t.value} value={t.value}>{t.label}</option>
             ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm text-steel">Tri</label>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            className="border border-mist bg-canvas px-4 py-2.5 text-sm"
+          >
+            <option value="recent">Plus récentes</option>
+            <option value="popular">Plus populaires</option>
           </select>
         </div>
         <Button type="submit" className="self-end">Filtrer</Button>

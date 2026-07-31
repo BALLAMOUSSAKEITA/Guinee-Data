@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models import Dataset, Reuse, ReuseDataset, User
+from app.models import Dataset, Reuse, ReuseDataset, ReuseLike, User
 from app.schemas.dataset import DatasetStatus
 from app.schemas.reuse import ReuseCreate, ReuseStatus, ReuseUpdate
 from app.utils.slug import unique_slug
@@ -23,7 +23,12 @@ def _author_summary(user: User | None) -> dict | None:
     }
 
 
-def serialize_reuse(reuse: Reuse) -> dict:
+def serialize_reuse(
+    reuse: Reuse,
+    *,
+    like_count: int = 0,
+    liked_by_user: bool = False,
+) -> dict:
     return {
         "id": reuse.id,
         "title": reuse.title,
@@ -42,7 +47,36 @@ def serialize_reuse(reuse: Reuse) -> dict:
             {"id": d.id, "title": d.title, "slug": d.slug}
             for d in (reuse.datasets or [])
         ],
+        "like_count": like_count,
+        "liked_by_user": liked_by_user,
     }
+
+
+async def _like_count(db: AsyncSession, reuse_id: uuid.UUID) -> int:
+    return int(
+        await db.scalar(select(func.count()).select_from(ReuseLike).where(ReuseLike.reuse_id == reuse_id))
+        or 0
+    )
+
+
+async def _user_liked(db: AsyncSession, reuse_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+    return (
+        await db.scalar(
+            select(ReuseLike.user_id).where(
+                ReuseLike.reuse_id == reuse_id,
+                ReuseLike.user_id == user_id,
+            )
+        )
+        is not None
+    )
+
+
+async def serialize_reuse_with_likes(
+    db: AsyncSession, reuse: Reuse, user: User | None = None
+) -> dict:
+    count = await _like_count(db, reuse.id)
+    liked = await _user_liked(db, reuse.id, user.id) if user else False
+    return serialize_reuse(reuse, like_count=count, liked_by_user=liked)
 
 
 async def _get_reuse_by_slug(db: AsyncSession, slug: str) -> Reuse | None:
@@ -96,6 +130,7 @@ async def list_reuses(
     theme_slug: str | None = None,
     status: str | None = ReuseStatus.PUBLISHED.value,
     author_id: uuid.UUID | None = None,
+    sort: str = "recent",
 ) -> tuple[list[Reuse], int]:
     filters = []
     if status:
@@ -139,13 +174,44 @@ async def list_reuses(
         count_q = count_q.where(*filters)
     total = await db.scalar(count_q) or 0
 
+    like_count_expr = (
+        select(func.count())
+        .select_from(ReuseLike)
+        .where(ReuseLike.reuse_id == Reuse.id)
+        .correlate(Reuse)
+        .scalar_subquery()
+    )
+
+    order_clause = Reuse.created_at.desc()
+    query = query.distinct()
+    if sort == "popular":
+        query = query.order_by(like_count_expr.desc(), Reuse.created_at.desc())
+    else:
+        query = query.order_by(order_clause)
+
     result = await db.execute(
-        query.distinct()
-        .order_by(Reuse.created_at.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
+        query.offset((page - 1) * page_size).limit(page_size)
     )
     return list(result.scalars().unique().all()), int(total)
+
+
+async def toggle_like(db: AsyncSession, slug: str, user: User) -> dict:
+    reuse = await _get_reuse_by_slug(db, slug)
+    if reuse is None or reuse.status != ReuseStatus.PUBLISHED.value:
+        raise HTTPException(status_code=404, detail="Réutilisation introuvable")
+
+    existing = await db.scalar(
+        select(ReuseLike).where(ReuseLike.reuse_id == reuse.id, ReuseLike.user_id == user.id)
+    )
+    if existing:
+        await db.delete(existing)
+        liked = False
+    else:
+        db.add(ReuseLike(user_id=user.id, reuse_id=reuse.id))
+        liked = True
+    await db.commit()
+    count = await _like_count(db, reuse.id)
+    return {"liked": liked, "like_count": count}
 
 
 async def create_reuse(db: AsyncSession, user: User, data: ReuseCreate) -> Reuse:

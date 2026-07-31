@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { CommentsSection } from "@/components/community/CommentsSection";
+import { ReuseLikeButton } from "@/components/reuses/ReuseLikeButton";
 import { ReportModal } from "@/components/community/ReportModal";
 import { AuthUser } from "@/lib/auth";
 import { CommentList } from "@/lib/community";
@@ -41,6 +42,12 @@ export function ReuseDetailView({
       <h1 className="font-display text-4xl text-graphite">{reuse.title}</h1>
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <Badge variant="ember">{reuseTypeLabel(reuse.reuse_type)}</Badge>
+        <ReuseLikeButton
+          slug={reuse.slug}
+          initialCount={reuse.like_count ?? 0}
+          initialLiked={reuse.liked_by_user ?? false}
+          loggedIn={Boolean(user)}
+        />
         <ReportModal targetType="reuse" targetId={reuse.id} />
       </div>
 

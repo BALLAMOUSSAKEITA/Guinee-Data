@@ -142,6 +142,11 @@ class Dataset(Base):
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     view_count: Mapped[int] = mapped_column(default=0)
     download_count: Mapped[int] = mapped_column(default=0)
+    bbox_min_lon: Mapped[float | None] = mapped_column(nullable=True)
+    bbox_min_lat: Mapped[float | None] = mapped_column(nullable=True)
+    bbox_max_lon: Mapped[float | None] = mapped_column(nullable=True)
+    bbox_max_lat: Mapped[float | None] = mapped_column(nullable=True)
+    scheduled_publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     search_vector: Mapped[str | None] = mapped_column(TSVECTOR)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
@@ -211,6 +216,7 @@ class ResourceVersion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     resource: Mapped["Resource"] = relationship(back_populates="versions")
+    creator: Mapped["User | None"] = relationship(foreign_keys=[created_by])
 
 
 class DatasetAudit(Base):
@@ -457,6 +463,31 @@ class WebhookDelivery(Base):
     attempts: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AnalyticsEvent(Base):
+    __tablename__ = "analytics_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    metadata: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    ip_hash: Mapped[str | None] = mapped_column(String(64))
+    country_code: Mapped[str | None] = mapped_column(String(2))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
+class ReuseLike(Base):
+    __tablename__ = "reuse_likes"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    reuse_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("reuses.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class RefreshToken(Base):

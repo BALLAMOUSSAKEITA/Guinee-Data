@@ -130,7 +130,7 @@ async def record_dataset_view(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> dict[str, int]:
     viewer_key = client_ip(request)
-    count = await res_service.record_view(db, slug, viewer_key)
+    count = await res_service.record_view(db, slug, viewer_key, client_ip(request))
     return {"view_count": count}
 
 
@@ -138,10 +138,13 @@ async def record_dataset_view(
 async def download_resource(
     slug: str,
     resource_id: uuid.UUID,
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     version_id: uuid.UUID | None = Query(None),
 ) -> RedirectResponse:
-    url, _filename = await res_service.get_download_url(db, slug, resource_id, version_id)
+    url, _filename = await res_service.get_download_url(
+        db, slug, resource_id, version_id, client_ip(request)
+    )
     return RedirectResponse(url=url, status_code=302)
 
 

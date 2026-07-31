@@ -39,11 +39,14 @@ async def _get_resource(
     return dataset, resource
 
 
-async def record_view(db: AsyncSession, slug: str, viewer_key: str) -> int:
+async def record_view(db: AsyncSession, slug: str, viewer_key: str, ip: str | None = None) -> int:
     key = f"view:{slug}:{viewer_key}"
     if _view_limiter.is_allowed(key, limit=1, window_seconds=VIEW_WINDOW_SECONDS):
         dataset = await get_published_dataset(db, slug)
         dataset.view_count += 1
+        from app.services.analytics_service import track_event, EVENT_VIEW
+
+        await track_event(db, EVENT_VIEW, {"dataset_slug": slug}, ip, commit=False)
         await db.commit()
         await db.refresh(dataset)
         return dataset.view_count
@@ -56,6 +59,7 @@ async def get_download_url(
     slug: str,
     resource_id: uuid.UUID,
     version_id: uuid.UUID | None = None,
+    ip: str | None = None,
 ) -> tuple[str, str]:
     dataset, resource = await _get_resource(db, slug, resource_id)
 
@@ -72,12 +76,24 @@ async def get_download_url(
         filename = f"{resource.title}-v{version.version_number}.{resource.format}"
         dataset.download_count += 1
         db.add(DownloadEvent(dataset_id=dataset.id))
+        from app.services.analytics_service import track_event, EVENT_DOWNLOAD
+
+        await track_event(
+            db,
+            EVENT_DOWNLOAD,
+            {"dataset_slug": slug, "resource_id": str(resource_id), "version_id": str(version_id)},
+            ip,
+            commit=False,
+        )
         await db.commit()
         return url, filename
 
     if resource.resource_type == "url" and resource.external_url:
         dataset.download_count += 1
         db.add(DownloadEvent(dataset_id=dataset.id))
+        from app.services.analytics_service import track_event, EVENT_DOWNLOAD
+
+        await track_event(db, EVENT_DOWNLOAD, {"dataset_slug": slug, "resource_id": str(resource_id)}, ip, commit=False)
         await db.commit()
         return resource.external_url, f"{resource.title}.{resource.format}"
 
@@ -86,6 +102,9 @@ async def get_download_url(
 
     dataset.download_count += 1
     db.add(DownloadEvent(dataset_id=dataset.id))
+    from app.services.analytics_service import track_event, EVENT_DOWNLOAD
+
+    await track_event(db, EVENT_DOWNLOAD, {"dataset_slug": slug, "resource_id": str(resource_id)}, ip, commit=False)
     await db.commit()
     url = generate_presigned_download_url(resource.storage_url)
     return url, f"{resource.title}.{resource.format}"

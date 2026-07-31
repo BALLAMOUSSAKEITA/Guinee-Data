@@ -9,6 +9,7 @@ from app.core.deps import CurrentUser, OptionalUser
 from app.database import get_db
 from app.schemas.reuse import (
     ReuseCreate,
+    ReuseLikeResponse,
     ReuseListResponse,
     ReuseResponse,
     ReuseUpdate,
@@ -30,6 +31,7 @@ async def list_reuses(
     q: str | None = None,
     type: str | None = None,
     theme: str | None = None,
+    sort: str = Query("recent", pattern="^(recent|popular)$"),
     mine: bool = False,
     user: OptionalUser = None,
 ) -> ReuseListResponse:
@@ -42,10 +44,13 @@ async def list_reuses(
         status = "published"
         author_id = None
     items, total = await service.list_reuses(
-        db, page, page_size, q, type, theme, status, author_id
+        db, page, page_size, q, type, theme, status, author_id, sort
     )
+    serialized = []
+    for r in items:
+        serialized.append(ReuseResponse(**await service.serialize_reuse_with_likes(db, r, user)))
     return ReuseListResponse(
-        items=[ReuseResponse(**service.serialize_reuse(r)) for r in items],
+        items=serialized,
         total=total,
         page=page,
         page_size=page_size,
@@ -69,7 +74,17 @@ async def get_reuse(
     user: OptionalUser = None,
 ) -> ReuseResponse:
     reuse = await service.get_reuse(db, slug, user)
-    return ReuseResponse(**service.serialize_reuse(reuse))
+    return ReuseResponse(**await service.serialize_reuse_with_likes(db, reuse, user))
+
+
+@router.post("/{slug}/like", response_model=ReuseLikeResponse)
+async def toggle_reuse_like(
+    slug: str,
+    user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ReuseLikeResponse:
+    result = await service.toggle_like(db, slug, user)
+    return ReuseLikeResponse(**result)
 
 
 @router.patch("/{slug}", response_model=ReuseResponse)

@@ -24,6 +24,9 @@ export function DatasetEditForm({ dataset: initial }: { dataset: Dataset }) {
     description: initial.description,
     keywords: initial.keywords.join(", "),
     update_frequency: initial.update_frequency ?? "monthly",
+    scheduled_publish_at: initial.scheduled_publish_at
+      ? new Date(initial.scheduled_publish_at).toISOString().slice(0, 16)
+      : "",
   });
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [error, setError] = useState("");
@@ -48,6 +51,9 @@ export function DatasetEditForm({ dataset: initial }: { dataset: Dataset }) {
         description: form.description,
         keywords: form.keywords.split(",").map((k) => k.trim()).filter(Boolean),
         update_frequency: form.update_frequency,
+        scheduled_publish_at: form.scheduled_publish_at
+          ? new Date(form.scheduled_publish_at).toISOString()
+          : null,
       }),
     });
     const data = await response.json();
@@ -89,6 +95,18 @@ export function DatasetEditForm({ dataset: initial }: { dataset: Dataset }) {
               <option key={f.value} value={f.value}>{f.label}</option>
             ))}
           </select>
+          <div>
+            <label className="mb-1.5 block text-sm text-steel">Publication planifiée</label>
+            <input
+              type="datetime-local"
+              value={form.scheduled_publish_at}
+              onChange={(e) => setForm({ ...form, scheduled_publish_at: e.target.value })}
+              className="w-full border border-mist bg-canvas px-4 py-2.5"
+            />
+            <p className="mt-1 text-xs text-steel">
+              Le jeu sera publié automatiquement à la date choisie (± 5 min).
+            </p>
+          </div>
           {error && <p className="text-sm text-ember">{error}</p>}
           <Button type="submit" disabled={loading}>{loading ? "Enregistrement…" : "Enregistrer"}</Button>
         </form>

@@ -49,6 +49,8 @@ class ReuseResponse(BaseModel):
     updated_at: datetime
     author: ReuseAuthorSummary | None = None
     datasets: list[ReuseDatasetSummary] = []
+    like_count: int = 0
+    liked_by_user: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -81,6 +83,11 @@ class ReuseUpdate(BaseModel):
     url: HttpUrl | None = None
     reuse_type: ReuseType | None = None
     dataset_ids: list[uuid.UUID] | None = Field(default=None, min_length=1)
+
+
+class ReuseLikeResponse(BaseModel):
+    liked: bool
+    like_count: int
 
 
 class ReuseRejectRequest(BaseModel):

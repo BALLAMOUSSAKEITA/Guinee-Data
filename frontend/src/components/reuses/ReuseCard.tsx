@@ -23,6 +23,9 @@ export function ReuseCard({ reuse }: { reuse: Reuse }) {
         <CardDescription className="mt-2 line-clamp-2">{reuse.description}</CardDescription>
         <div className="mt-4 flex flex-wrap gap-2">
           <Badge variant="ember">{reuseTypeLabel(reuse.reuse_type)}</Badge>
+          {(reuse.like_count ?? 0) > 0 && (
+            <Badge variant="outline">♥ {reuse.like_count}</Badge>
+          )}
           {reuse.datasets.slice(0, 2).map((d) => (
             <Badge key={d.id} variant="outline">{d.title.slice(0, 20)}</Badge>
           ))}
